@@ -1,6 +1,7 @@
 // 🎨 이어그리기 — 학생(아이패드) 화면
 // 들어가기(방 번호 → 이름·모둠) → 기다리기 → 내 차례: 1번은 제시어를 보고 그림 / 다음 친구는 앞 그림에 이어서 / 마지막 친구는 맞히기
 // 그리는 동안 다른 친구 화면에는 그림이 안 보인다(내 차례가 되어야 처음 봄). 모둠 아이패드 한 대 방식은 차례마다 '🙈 가리개'.
+import { GAMES, hrefTo } from '../../js/series.js';
 import { connect, findCode } from '../../js/fb.js';
 import { $, h, clear, store, teamColor, sfx, confetti, toast, ask, unlockAudio, range } from '../../js/util.js';
 import { HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, judge, hintOf, totals, ranked, strokesOf, COLORS, ERASER } from './game.js';
@@ -51,6 +52,7 @@ function codeScreen(err, noFb) {
   app.append(h('div', { class: 'intro' },
     h('div', { class: 'i-hero' }, art, h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🎨'), '이어그리기'),
       h('p', { class: 'i-sub' }, '1번만 제시어를 알아요. 이어 그린 그림을 보고 마지막 친구가 맞혀요!')),
+    h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'draw') }, '← 다른 놀이 고르기'),
     err ? h('p', { class: 'i-err' }, err) : null, box,
     h('ol', { class: 'i-steps' },
       h('li', {}, h('i', {}, '1'), h('b', {}, '제시어 보고'), h('span', {}, '1번 친구만 몰래')),
@@ -65,7 +67,13 @@ function offStrokes() { if (ME.off) { ME.off(); ME.off = null; } }
 async function enter(code) {
   stopWatch();
   const r = await ME.api.get('draw/' + code).catch(() => null);
-  if (!r) { store('dr_room', null); return codeScreen('그런 방이 없어요. 번호를 확인해요.'); }
+  if (!r) {
+    store('dr_room', null);
+    // 문제 이어달리기 방 번호를 넣었으면 그쪽으로 바로
+    const d = await ME.api.get('rooms/' + code).catch(() => null);
+    if (d) { location.href = hrefTo(GAMES[0], 'index.html?r=' + code, 'draw'); return; }
+    return codeScreen('그런 방이 없어요. 번호를 확인해요.');
+  }
   ME.code = code; store('dr_room', code); ME.sig = '';
   unsub = ME.api.on(P(), room => { ME.room = room; render(); });
   ME.tick = setInterval(() => ME.view && ME.view.tick && ME.view.tick(), 200);

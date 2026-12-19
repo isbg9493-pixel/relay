@@ -1,5 +1,6 @@
 // 🪜 문제 이어달리기 — 진행(교사·TV) 화면
 // 흐름: ① 문제 범위 고르기 → ② 방 열기(대기실: QR·모둠·규칙) → ③ 경기(3D 사다리 현황) → ④ 결과(시상대·점수표·💰 MKL)
+import { GAMES, gameCard, hrefTo } from './series.js';
 import { connect, findCode, configFromCode, saveCode, isDemo } from './fb.js';
 import * as DEMO from './demo.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, mmss, unlockAudio } from './util.js';
@@ -30,7 +31,24 @@ async function boot() {
     const r = await H.api.get('rooms/' + saved.code).catch(() => null);
     if (r && r.hostUid === H.api.uid && r.status !== 'end') { if (await ask(`진행 중이던 방 ${saved.code}이 있어요. 이어서 할까요?`, '이어서', '새로 만들기')) return openRoom(saved.code); }
   }
-  pickScreen();
+  if (new URLSearchParams(location.search).get('g') === 'relay') return pickScreen();
+  gameScreen();
+}
+
+/* ================= ⓪ 놀이 고르기 (이어하기 시리즈) =================
+   카드를 누르면 그 놀이의 선생님 화면으로. 카드 아래 = 그 놀이의 선생님 메뉴 */
+function gameScreen() {
+  screen('games'); S3() && S3().idle();
+  const tools = g => h('div', { class: 'gm-tools' },
+    h('button', { class: 'btn pri small', onclick: () => open(g) }, '🖥️ 게임 열기'),
+    h('a', { class: 'btn small', href: hrefTo(g, 'host.html?demo=1') }, '🤖 혼자 체험'),
+    h('a', { class: 'btn small', href: hrefTo(g, 'index.html?g=' + g.k + '&t=1'), target: '_blank', rel: 'noopener' }, '📱 학생 화면 보기'),
+    h('a', { class: 'btn small ghost', href: hrefTo(GAMES[0], 'setup.html') }, '🔧 연결 안내'));
+  const open = g => { if (g.k === 'relay') pickScreen(); else location.href = hrefTo(g, 'host.html'); };
+  app.append(header('🔗 이어하기 놀이', '선생님 화면 — 오늘 할 놀이를 골라요'),
+    h('div', { class: 'center-box gm-host' },
+      h('div', { class: 'gm-list' }, GAMES.map(g => gameCard(g, { onclick: () => open(g), extra: tools(g) }))),
+      h('p', { class: 'hint' }, '학생은 같은 주소(QR)로 들어와 놀이를 고른 뒤 방 번호를 넣어요. 방 번호를 잘못된 놀이에 넣어도 맞는 놀이로 옮겨 줘요.')));
 }
 function needCode(msg) {
   screen('code');
@@ -48,6 +66,7 @@ async function pickScreen() {
   screen('pick'); S3() && S3().idle();
   const body = h('div', { class: 'pick' });
   app.append(header('🪜 문제 이어달리기', '문제 범위 고르기'), body);
+  if (!isDemo()) body.before(h('button', { class: 'link i-back pk-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'));
   const tabs = h('div', { class: 'tabs' }), grades = h('div', { class: 'chips' }), units = h('div', { class: 'units' });
   const basket = h('div', { class: 'basket' }), preview = h('div', { class: 'preview' });
   const nq = stepper('모둠별 문제 수', H.nq, 5, 60, v => { H.nq = v; H.qs = null; drawBasket(); }, 5);

@@ -1,6 +1,7 @@
 // 🪜 문제 이어달리기 — 학생(아이패드) 화면
 // 들어가기: 방 번호 → (각자 접속) 체크보드 명단에서 내 이름 고르기 / 이름 쓰고 모둠 고르기 · (모둠 대표) 모둠 기기 자리 잡기
 // 경기: 내 차례 = 문제 풀기(시간 안에 최대한 많이) · 아니면 잠김 → 다 풀면(자가 채점 모드) 우리 모둠 O·X 채점 → 결과
+import { GAMES, gameCard, hrefTo } from './series.js';
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
 import { check, isNumeric } from './check.js';
@@ -29,11 +30,27 @@ const pretty = el => { try { ME.frac && ME.frac(el); } catch (e) { } return el; 
 /* ================= 시작 ================= */
 async function boot() {
   addEventListener('pointerdown', unlockAudio, { once: true });
-  if (!findCode()) { codeScreen(null, true); return; }
+  const qp = new URLSearchParams(location.search);
+  if (!findCode()) { qp.get('g') === 'relay' ? codeScreen(null, true) : gameScreen(); return; }
   try { ME.api = await connect(); } catch (e) { console.error(e); codeScreen('연결하지 못했어요. 인터넷을 확인하고 새로 고침해 주세요.', true); return; }
   ME.api.onConn(on => { if (on) markOn(); });
-  const qr = new URLSearchParams(location.search).get('r') || store('rl_room') || '';
-  if (/^\d{4}$/.test(qr)) enter(qr); else codeScreen();
+  const qr = qp.get('r') || store('rl_room') || '';
+  if (/^\d{4}$/.test(qr)) enter(qr); else if (qp.get('g') === 'relay') codeScreen(); else gameScreen();
+}
+/* ================= 놀이 고르기(첫 화면) =================
+   이어하기 시리즈 중 하나를 고르면 그 놀이의 방 번호 화면으로. QR(?r=)로 오면 이 화면은 건너뜀 */
+function gameScreen() {
+  stopWatch();
+  const q = new URLSearchParams(location.search);
+  clear(app);
+  app.append(h('div', { class: 'intro gm' },
+    h('div', { class: 'i-hero' },
+      h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🔗'), '이어하기 놀이'),
+      h('p', { class: 'i-sub' }, '오늘 할 놀이를 골라요. 선생님 TV에 나온 놀이와 같은 것!')),
+    h('div', { class: 'gm-list' }, GAMES.map(g => gameCard(g, {
+      onclick: () => { if (g.k === 'relay') codeScreen(); else location.href = hrefTo(g, 'index.html'); } }))),
+    q.get('t') === '1' && h('div', { class: 'i-teacher' }, h('span', {}, '🧑‍🏫 선생님'),
+      h('a', { class: 'btn small', href: hrefTo(GAMES[0], 'host.html') }, '🖥️ 선생님 화면'))));
 }
 function msg(e, t, s, extra) { clear(app); app.append(h('div', { class: 'msg' }, h('div', { class: 'm-e' }, e), h('h2', {}, t), s ? h('p', {}, s) : null, extra || null)); }
 /* ================= 첫 화면(인트로) =================
@@ -72,6 +89,7 @@ function codeScreen(err, noFb) {
     h('div', { class: 'i-hero' }, art,
       h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🪜'), '문제 이어달리기'),
       h('p', { class: 'i-sub' }, '모둠 주자가 차례로 풀고 바통을 넘겨요. 맞힐수록 위로, 앞으로!')),
+    h('button', { class: 'link i-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'),
     err ? h('p', { class: 'i-err' }, err) : null,
     studentBox,
     h('ol', { class: 'i-steps' },
@@ -90,7 +108,13 @@ function stopWatch() { if (unsub) { unsub(); unsub = null; } if (ME.tick) { clea
 async function enter(code) {
   stopWatch();
   const r = await ME.api.get('rooms/' + code).catch(() => null);
-  if (!r) { store('rl_room', null); return codeScreen('그런 방이 없어요. 번호를 확인해요.'); }
+  if (!r) {
+    store('rl_room', null);
+    // 이어그리기 방 번호를 넣었으면 그쪽으로 바로
+    const d = await ME.api.get('draw/' + code).catch(() => null);
+    if (d) { location.href = hrefTo(GAMES[1], 'index.html?r=' + code); return; }
+    return codeScreen('그런 방이 없어요. 번호를 확인해요.');
+  }
   ME.code = code; store('rl_room', code); ME.sig = '';
   unsub = ME.api.on(P(), room => { ME.room = room; render(); });
   ME.tick = setInterval(() => ME.view && ME.view.tick && ME.view.tick(), 200);
