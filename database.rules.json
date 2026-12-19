@@ -62,9 +62,33 @@
         }
       }
     },
+    "say": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)",
+        "players": {
+          "$uid": {
+            ".write": "auth != null && ($uid === auth.uid || root.child('say/' + $code + '/hostUid').val() === auth.uid)",
+            ".validate": "!newData.exists() || (newData.child('n').isString() && newData.child('n').val().length <= 12)"
+          }
+        },
+        "seats": {
+          "$t": {
+            ".write": "auth != null && root.child('say/' + $code).exists() && (!data.exists() || data.child('uid').val() === auth.uid || data.child('on').val() === false || root.child('say/' + $code + '/hostUid').val() === auth.uid)"
+          }
+        },
+        "run": {
+          "T": {
+            "$t": {
+              ".write": "auth != null && root.child('say/' + $code + '/status').val() === 'play'"
+            }
+          }
+        }
+      }
+    },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261219b'",
+        ".read": "$v === 'r20261219c'",
         ".write": false
       }
     }

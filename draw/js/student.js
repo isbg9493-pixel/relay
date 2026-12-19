@@ -1,7 +1,7 @@
 // 🎨 이어그리기 — 학생(아이패드) 화면
 // 들어가기(방 번호 → 이름·모둠) → 기다리기 → 내 차례: 1번은 제시어를 보고 그림 / 다음 친구는 앞 그림에 이어서 / 마지막 친구는 맞히기
 // 그리는 동안 다른 친구 화면에는 그림이 안 보인다(내 차례가 되어야 처음 봄). 모둠 아이패드 한 대 방식은 차례마다 '🙈 가리개'.
-import { GAMES, hrefTo } from '../../js/series.js';
+import { GAMES, hrefTo, findGame } from '../../js/series.js';
 import { connect, findCode } from '../../js/fb.js';
 import { $, h, clear, store, teamColor, sfx, confetti, toast, ask, unlockAudio, range } from '../../js/util.js';
 import { HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, judge, hintOf, totals, ranked, strokesOf, COLORS, ERASER } from './game.js';
@@ -73,9 +73,9 @@ async function enter(code) {
   const r = await ME.api.get('draw/' + code).catch(() => null);
   if (!r) {
     store('dr_room', null);
-    // 문제 이어달리기 방 번호를 넣었으면 그쪽으로 바로
-    const d = await ME.api.get('rooms/' + code).catch(() => null);
-    if (d) { location.href = hrefTo(GAMES[0], 'index.html?r=' + code, 'draw'); return; }
+    // 다른 놀이 방 번호를 넣었으면 그쪽으로 바로
+    const g = await findGame(ME.api, code, 'draw');
+    if (g) { location.href = hrefTo(g, 'index.html?r=' + code, 'draw'); return; }
     return codeScreen('그런 방이 없어요. 번호를 확인해요.');
   }
   ME.code = code; store('dr_room', code); ME.sig = '';

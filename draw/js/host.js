@@ -79,7 +79,7 @@ function lobbyScreen() {
     if (!(await ask('이 방을 닫고 놀이 고르기로 갈까요?'))) return;
     if (H.unsub) { H.unsub(); H.unsub = null; } await H.api.remove(RP()).catch(() => { }); store('dr_host_room', null); location.href = hrefTo(GAMES[0], 'host.html', 'draw');
   } }, '← 다른 놀이 고르기');
-  app.append(header('🎨 이어그리기 · 대기실', '이어하기 시리즈', code), back,
+  app.append(...[header('🎨 이어그리기 · 대기실', '이어하기 시리즈', code), back,
     h('div', { class: 'lobby' },
       h('section', { class: 'panel join' }, qr, h('div', { class: 'big-code' }, code), h('div', { class: 'url' }, url),
         h('p', { class: 'hint' }, '아이패드로 QR을 찍거나 주소로 들어와요.'), isDemo() ? h('div', { class: 'demo-note' }, '🤖 체험 모드 — 가상 학생이 그리고 맞혀요.',
@@ -96,7 +96,7 @@ function lobbyScreen() {
         teamsBox,
         h('h3', { class: 'mt' }, '🖍️ 제시어'), topicBox),
       h('section', { class: 'panel' }, h('h3', {}, '⚙️ 규칙'), rulesBox,
-        h('button', { class: 'btn pri big wide', onclick: start }, '🎨 시작!'))));
+        h('button', { class: 'btn pri big wide', onclick: start }, '🎨 시작!')))].filter(Boolean));
 
   async function manual(n) {
     n = Math.max(2, Math.min(8, n)); manualN = n;

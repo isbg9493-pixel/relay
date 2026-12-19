@@ -1,7 +1,7 @@
 // 🪜 문제 이어달리기 — 학생(아이패드) 화면
 // 들어가기: 방 번호 → (각자 접속) 체크보드 명단에서 내 이름 고르기 / 이름 쓰고 모둠 고르기 · (모둠 대표) 모둠 기기 자리 잡기
 // 경기: 내 차례 = 문제 풀기(시간 안에 최대한 많이) · 아니면 잠김 → 다 풀면(자가 채점 모드) 우리 모둠 O·X 채점 → 결과
-import { GAMES, gameCard, hrefTo } from './series.js';
+import { GAMES, gameCard, hrefTo, findGame } from './series.js';
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
 import { check, isNumeric } from './check.js';
@@ -114,9 +114,9 @@ async function enter(code) {
   const r = await ME.api.get('rooms/' + code).catch(() => null);
   if (!r) {
     store('rl_room', null);
-    // 이어그리기 방 번호를 넣었으면 그쪽으로 바로
-    const d = await ME.api.get('draw/' + code).catch(() => null);
-    if (d) { location.href = hrefTo(GAMES[1], 'index.html?r=' + code); return; }
+    // 다른 놀이 방 번호를 넣었으면 그쪽으로 바로
+    const g = await findGame(ME.api, code, 'relay');
+    if (g) { location.href = hrefTo(g, 'index.html?r=' + code); return; }
     return codeScreen('그런 방이 없어요. 번호를 확인해요.');
   }
   ME.code = code; store('rl_room', code); ME.sig = '';
