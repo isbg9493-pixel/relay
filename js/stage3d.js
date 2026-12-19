@@ -77,7 +77,7 @@ function buildWorld() {
 
 /* ---------- 사다리 ---------- */
 // 왼쪽 눈금판: 0% ~ 100% (모드에 따라 제목만 바뀐다)
-function boardTex(title) {
+function boardTex(title, max) {   // max 가 있으면 눈금을 % 대신 그 수의 0~max 로 (점수·문제 수)
   return canvasTex(256, 1024, (c, w, hh) => {
     c.fillStyle = '#fffaf0'; c.fillRect(0, 0, w, hh);
     c.fillStyle = '#26233a'; c.font = '900 40px Jua, sans-serif'; c.textAlign = 'center'; c.fillText(title, w / 2, 56);
@@ -85,7 +85,7 @@ function boardTex(title) {
     for (let k = 0; k <= 10; k++) {
       const y = bot - (bot - top) * k / 10;
       c.fillStyle = k % 2 ? '#c9b48e' : '#26233a'; c.fillRect(w - 70, y - 3, 70, 6);
-      if (k % 2 === 0) { c.font = '900 52px Jua, sans-serif'; c.textAlign = 'right'; c.fillText(k * 10 + '%', w - 82, y + 18); }
+      if (k % 2 === 0) { const v = max ? String(Math.round(max * k / 10)) : k * 10 + '%'; c.font = '900 ' + (v.length > 3 ? 40 : 52) + 'px Jua, sans-serif'; c.textAlign = 'right'; c.fillText(v, w - 82, y + 18); }
     }
   });
 }
@@ -119,7 +119,7 @@ function buildLadders(n) {
   const lineM = basic(0xffffff, { transparent: true, opacity: 0.35, depthWrite: false });
   for (let k = 2; k <= 10; k += 2) g.add(mesh(new THREE.BoxGeometry(W + 1.6, 0.035, 0.02), lineM, 0, LH * k / 10, -0.35));
   // 왼쪽 눈금판
-  const bm = basic(0xffffff, { map: boardTex(S.boardTitle || '정답률') });
+  const bm = basic(0xffffff, { map: boardTex(S.boardTitle || '점수', S.boardMax) });
   const board = mesh(new THREE.BoxGeometry(1.5, LH + 1.6, 0.12), [toon(0xc98a4b), toon(0xc98a4b), toon(0xc98a4b), toon(0xc98a4b), bm, toon(0xc98a4b)], -W / 2 - 0.9, (LH + 1.6) / 2 - 0.35, -0.2);
   g.add(board); S.board = { m: board, mat: bm };
   scene.add(g);
@@ -145,10 +145,9 @@ function buildTrack(n) {
     flat(1.0, 1.0, basic(0xffffff, { map: t, transparent: true }), -TL / 2 - 1.6, 0.012, laneZ(i, n));
   }
   // 거리 눈금 (앞 잔디 띠 위) 0·20·…·100%
-  for (let k = 0; k <= 5; k++) {
-    const t = canvasTex(128, 64, (c) => { c.fillStyle = '#fff'; c.font = '900 46px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k * 20 + '%', 64, 34); });
-    flat(1.5, 0.75, basic(0xffffff, { map: t, transparent: true, depthWrite: false }), -TL / 2 + TL * k / 5, 0.014, z1 + 0.95);
-  }
+  S.marks = [];
+  for (let k = 0; k <= 5; k++) { const m = basic(0xffffff, { transparent: true, depthWrite: false }); S.marks.push(m); flat(1.5, 0.75, m, -TL / 2 + TL * k / 5, 0.014, z1 + 0.95); }
+  S.markMax = -1; setTrackMarks(S.boardMax || 0);
   // 도착 아치
   const post = new THREE.CylinderGeometry(0.12, 0.12, 3.6, 10), pm = toon(0xf5f7ff);
   g.add(mesh(post, pm, TL / 2, 1.8, z0 - 0.4), mesh(post, pm, TL / 2, 1.8, z1 + 0.4));
@@ -158,15 +157,22 @@ function buildTrack(n) {
   g.add(mesh(new THREE.PlaneGeometry(2.2, 0.96), basic(0xffffff, { map: ban, transparent: true }), TL / 2, 4.25, zc));
   g.visible = false; scene.add(g);
 }
+function markTex(txt) { return canvasTex(128, 64, (c) => { c.fillStyle = '#fff'; c.font = '900 ' + (txt.length > 4 ? 36 : 46) + 'px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 64, 34); }); }
+function setTrackMarks(max) {
+  if (!S.marks || S.markMax === max) return; S.markMax = max;
+  S.marks.forEach((m, k) => { if (m.map) m.map.dispose(); m.map = markTex(max ? String(Math.round(max * k / 5)) + (k === 5 ? '점' : '') : k * 20 + '%'); m.needsUpdate = true; });
+}
 function showStage(st) {
   S.stage = st === 'track' ? 'track' : 'ladder';
   if (S.ladderG) S.ladderG.visible = S.stage === 'ladder';
   if (S.trackG) S.trackG.visible = S.stage === 'track';
   S.chars.forEach((c) => { c.track = S.stage === 'track'; if (c.baton) c.baton.visible = c.track; });
 }
-function setBoardTitle(title) {
-  if (S.boardTitle === title) return; S.boardTitle = title;
-  if (S.board) { if (S.board.mat.map) S.board.mat.map.dispose(); S.board.mat.map = boardTex(title); S.board.mat.needsUpdate = true; }
+function setBoardTitle(title, max) {
+  max = max || 0;
+  if (S.boardTitle === title && S.boardMax === max) return; S.boardTitle = title; S.boardMax = max;
+  if (S.board) { if (S.board.mat.map) S.board.mat.map.dispose(); S.board.mat.map = boardTex(title, max); S.board.mat.needsUpdate = true; }
+  setTrackMarks(max);
 }
 function flagRank(Ld, r) {
   if (Ld.rank === r) return; Ld.rank = r;
@@ -307,8 +313,8 @@ Stage3D.lobby = function (names, on, subs, stage) {
 /** 경기: rows[i] = {name, h, html, done, dir} */
 Stage3D.race = function (rows, meta) {
   ensure(rows.map((r) => r.name)); S.mode = 'race'; hideSteps(); showStage(meta && meta.stage);
+  setBoardTitle((meta && meta.title) || '점수', meta && meta.max);
   if (S.stage === 'track') return raceTrack(rows);
-  setBoardTitle((meta && meta.title) || '정답률');
   const best = Math.max(0, ...rows.map((r) => r.h || 0));
   S.chars.forEach((c, i) => {
     const r = rows[i], L = S.ladders[i];

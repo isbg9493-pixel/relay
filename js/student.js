@@ -232,7 +232,7 @@ function rulesCard(r) {
     h('li', {}, `한 사람이 ${c.sec}초 동안 문제를 풀고 다음 친구에게 바통을 넘겨요.`),
     h('li', {}, c.mode === 'rep' ? '시간이 다 되면 "바통 터치!" — 아이패드를 다음 친구에게 넘겨요.' : '내 차례가 아니면 화면이 잠겨요. 친구를 응원해요!'),
     h('li', {}, `모든 문제를 다 풀면 끝! 먼저 끝낸 모둠은 시간 가점 (1등 +${c.tb}).`),
-    c.sg ? h('li', {}, `🧐 다 풀면 우리 모둠이 스스로 O·X 채점! 실제와 맞으면 +${c.sOk}, 다르면 −${c.sBad}.`) : h('li', {}, c.stage === 'track' ? '맞힐수록 우리 캐릭터가 도착선을 향해 달려요! 🏃' : '정답률이 오르면 우리 캐릭터가 사다리를 올라가요! 🪜')));
+    c.sg ? h('li', {}, `🧐 다 풀면 우리 모둠이 스스로 O·X 채점! 실제와 맞으면 +${c.sOk}, 다르면 −${c.sBad}.`) : h('li', {}, c.stage === 'track' ? '맞힐수록 우리 캐릭터가 도착선을 향해 달려요! 🏃' : '맞힐수록(점수가 오를수록) 우리 캐릭터가 사다리를 올라가요! 🪜')));
 }
 
 /* ================= 내 차례: 문제 풀기 ================= */
@@ -352,7 +352,7 @@ function lockView(r, t) {
     big.textContent = `지금은 ${runner.n || '친구'} 차례`;
     const gap = my < 0 ? -1 : (my - T.turn + M) % M;
     sub.className = 'lock-sub' + (gap === 1 ? ' next' : '');
-    sub.textContent = my < 0 ? '곧 우리 모둠 순서에 들어가요' : gap === 1 ? '⚡ 다음은 나! 준비해요' : `내 차례까지 ${gap}명` + (c.sg ? '' : ` · 우리 모둠 정답률 ${Math.round(s.acc * 100)}%`);
+    sub.textContent = my < 0 ? '곧 우리 모둠 순서에 들어가요' : gap === 1 ? '⚡ 다음은 나! 준비해요' : `내 차례까지 ${gap}명` + (c.sg ? '' : ` · 우리 모둠 맞힌 문제 ${s.ok}개`);
   }
   function tick() {
     const room = ME.room, T = teamsOf(room.run)[t]; if (!T) return;

@@ -3,9 +3,14 @@
 //  시간 가점   = 문제를 다 푼 순서: 1등 cfg.tb, 2등 ⅔, 3등 ⅓ (반올림), 4등부터 0. 팀이 2개면 1등만, 3개면 1·2등만. 끝내지 못한 팀은 0
 //  자가 채점   = (cfg.sg 켰을 때) 우리 팀 O/X 판단이 실제와 같으면 +cfg.sOk, 다르면 −cfg.sBad (채점 안 한 문제는 0)
 //  🔥 피버타임 = (cfg.fv 켰고 자가 채점이 아닐 때) 한 모둠이 연속 정답 5·10·15…개를 찍을 때마다 다른 모둠 모두 사다리 한 칸(10%) ↓,
-//               한 칸마다 −cfg.fvPt 점. 새로 저장하는 값 없이 답 기록(a)에서 그때그때 계산한다.
-export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, stage: 'ladder', fv: true, fvN: 5, fvPt: 5 };
-export const RUNG = 0.1;   // 사다리 한 칸 = 높이의 10% (🏃 트랙 무대에서는 한 걸음 = 거리의 10%)
+//               한 칸 = 만점(문제 수 × 정답 점수)의 10% 를 깎는다(rungPts) → TV 사다리·트랙이 곧 점수와 같다.
+//               새로 저장하는 값 없이 답 기록(a)에서 그때그때 계산한다.
+export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, stage: 'ladder', fv: true, fvN: 5 };
+export const RUNG = 0.1;
+// 사다리 한 칸(10%)에 해당하는 점수 = 만점의 10% (반올림, 적어도 1)
+export const rungPts = (N, pt) => Math.max(1, Math.round((N || 0) * (pt || 0) * RUNG));
+// 경기 중 TV 점수(사다리·트랙 높이와 같은 값): 맞힌 점수 − 피버로 깎인 점수 (시간 가점·자가 채점은 끝에 더함)
+export const livePts = (ok, drop, N, pt) => Math.max(0, ok * pt - drop * rungPts(N, pt));   // 사다리 한 칸 = 높이의 10% (🏃 트랙 무대에서는 한 걸음 = 거리의 10%)
 // 무대 이름에 맞춘 '한 칸' 낱말
 export const stepWord = cfg => (cfg && cfg.stage === 'track' ? '한 걸음 뒤로 ⬅' : '사다리 한 칸 ⬇');
 
@@ -59,7 +64,7 @@ export function results(room) {
     let m = 0, w = 0;
     if (cfg.sg) { const G = t.g || {}, A = ansOf(t); for (const k in A) { if (G[k] == null) continue; if (!!G[k] === !!A[k].ok) m++; else w++; } }
     const self = cfg.sg ? m * cfg.sOk - w * cfg.sBad : 0;
-    const fv = FV[i] || { made: 0, drop: 0 }, fvLoss = fv.drop * (cfg.fvPt || 0);
+    const fv = FV[i] || { made: 0, drop: 0 }, fvLoss = fv.drop * rungPts(N, cfg.pt);
     return { t: i, name: (names[i] && names[i].n) || (i + 1) + '모둠', ok: s.ok, done: s.done, N, base, bonus, fr, m, w, self, fvMade: fv.made, fvDrop: fv.drop, fvLoss, total: base + bonus + self - fvLoss, acc: s.acc };
   });
   const order = rows.slice().sort((a, b) => b.total - a.total || (a.fr || 99) - (b.fr || 99) || b.ok - a.ok);

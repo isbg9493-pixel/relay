@@ -4,7 +4,7 @@ import { connect, findCode, configFromCode, saveCode, isDemo } from './fb.js';
 import * as DEMO from './demo.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, mmss, unlockAudio } from './util.js';
 import { SUBJECTS, listUnits, build, mySets, saveMySets, parseLines, toLines } from './bank.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, RUNG, stepWord } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, RUNG, stepWord, rungPts, livePts } from './score.js';
 import * as MKL from './mkl.js';
 
 const app = $('#app');
@@ -226,11 +226,10 @@ function lobbyScreen() {
       seg('정답 입력', c.ans, [['choice', '👆 보기 고르기', '보기가 있는 문제는 4지선다'], ['type', '⌨️ 직접 쓰기', '수는 숫자판, 글은 키보드']], v => set('ans', v)),
       toggle('🔤 글 답에 초성 힌트', c.hint, v => set('hint', v)),
       toggle('🖼 수학 그림 힌트 보이기', c.pic, v => set('pic', v)),
-      toggle('🧐 자가 채점 모드', c.sg, v => set('sg', v), '다 푼 뒤 모둠이 스스로 O·X 채점 → 실제와 같으면 가점, 다르면 감점. 경기 중에는 정답 여부를 보여 주지 않아요(사다리 = 푼 문제).'),
-      toggle('🔥 피버타임', c.fv && !c.sg, v => set('fv', v), c.sg ? '자가 채점 모드에서는 쓸 수 없어요(정답 여부가 드러나서).' : `한 모둠이 ${c.fvN}·${c.fvN * 2}·${c.fvN * 3}…개 연속으로 맞힐 때마다 다른 모둠 모두 ${stepWord(c)} (한 번에 −${c.fvPt}점)`),
+      toggle('🧐 자가 채점 모드', c.sg, v => set('sg', v), '다 푼 뒤 모둠이 스스로 O·X 채점 → 실제와 같으면 가점, 다르면 감점. 경기 중에는 정답 여부를 보여 주지 않아요(TV = 푼 문제 수).'),
+      toggle('🔥 피버타임', c.fv && !c.sg, v => set('fv', v), c.sg ? '자가 채점 모드에서는 쓸 수 없어요(정답 여부가 드러나서).' : `한 모둠이 ${c.fvN}·${c.fvN * 2}·${c.fvN * 3}…개 연속으로 맞힐 때마다 다른 모둠 모두 ${stepWord(c)} (한 번에 −${rungPts(arr(H.room.qs).length, c.pt)}점 = 만점의 10%)`),
       feverOn(c) ? h('div', { class: 'score-rule' },
-        stepper('피버 연속 정답', c.fvN, 3, 10, v => set('fvN', v)),
-        stepper('한 칸 내려갈 때 감점', c.fvPt, 0, 20, v => set('fvPt', v))) : null,
+        stepper('피버 연속 정답', c.fvN, 3, 10, v => set('fvN', v))) : null,
       h('div', { class: 'score-rule' },
         stepper('정답 1개', c.pt, 1, 50, v => set('pt', v)),
         stepper('1등 시간 가점', c.tb, 0, 100, v => set('tb', v), 5),
@@ -348,7 +347,8 @@ function playScreen() {
       const left = Math.max(0, (t.ta + c.sec * 1000 - now) / 1000), wait = now < t.ta;
       const fv = FV[i] || { streak: 0, made: 0, drop: 0 };
       // 높이(사다리) = 정답률, 거리(트랙) = 맞힌 수 ÷ 문제 수. 자가 채점이면 둘 다 푼 문제 비율. 피버를 맞으면 10% 씩 뒤로
-      const hv = c.sg ? s.done / Math.max(1, N) : Math.max(0, (c.stage === 'track' ? s.ok / Math.max(1, N) : s.acc) - fv.drop * RUNG);
+      // 사다리 높이·트랙 거리 = 지금 점수 ÷ 만점 (맞힌 점수 − 피버 감점). 자가 채점이면 푼 문제 비율
+      const pts = livePts(s.ok, fv.drop, N, c.pt), hv = c.sg ? s.done / Math.max(1, N) : pts / Math.max(1, N * c.pt);
       const L = last[i] || (last[i] = { done: 0, ok: 0, turn: t.turn, ta: t.ta, h: 0, drop: fv.drop });
       let dir = 0;
       if (fv.drop > L.drop) dir = -1;   // 다른 모둠 피버로 한 칸 쭉
@@ -358,7 +358,7 @@ function playScreen() {
       L.done = s.done; L.ok = s.ok; L.turn = t.turn; L.ta = t.ta;
       const fr = fo.indexOf(i) + 1;
       if (fr && !L.fin) { L.fin = 1; sfx.done(); if (fr === 1) confetti(); }
-      return { t, i, s, name: (teams[i] && teams[i].n) || (i + 1) + '모둠', runner, left, wait, h: hv, dir, fr, gd: !!t.gd, N, fv };
+      return { t, i, s, name: (teams[i] && teams[i].n) || (i + 1) + '모둠', runner, left, wait, h: hv, dir, fr, gd: !!t.gd, N, fv, pts };
     });
   }
   function draw() {
@@ -374,16 +374,16 @@ function playScreen() {
     else cd.className = 'countdown';
     // 3D 사다리 / 2D 막대
     const S = S3();
-    const title = c.sg ? '푼 문제' : '정답률', track = c.stage === 'track';
+    const title = c.sg ? '푼 문제' : '점수', track = c.stage === 'track', max = c.sg ? arr(r.qs).length : arr(r.qs).length * c.pt;
     if (S) {
       S.race(rows.map(x => ({ name: x.name, h: x.h, done: x.fr, dir: x.dir, pass: x.wait, html: track
-        ? `<b>${esc(x.name)}</b><i>${c.sg ? x.s.done + '/' + x.N : '✔' + x.s.ok}${fvTag(x)}</i><em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 도착' : x.wait ? '🔔 바통!' : '🏃 ' + esc(x.runner.n)}</em>` :
-        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : '🏃 ' + esc(x.runner.n)}</em><i>${c.sg ? x.s.done + '/' + x.N : Math.round(x.h * 100) + '%'}${fvTag(x)}</i><b>${esc(x.name)}</b>` })), { title, stage: c.stage });
+        ? `<b>${esc(x.name)}</b><i>${c.sg ? x.s.done + '/' + x.N : x.pts + '점'}${fvTag(x)}</i><em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 도착' : x.wait ? '🔔 바통!' : '🏃 ' + esc(x.runner.n)}</em>` :
+        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : '🏃 ' + esc(x.runner.n)}</em><i>${c.sg ? x.s.done + '/' + x.N : x.pts + '점'}${fvTag(x)}</i><b>${esc(x.name)}</b>` })), { title, stage: c.stage, max });
       board2d.hidden = true;
     } else {
       board2d.hidden = false; clear(board2d);
       rows.forEach(x => board2d.append(h('div', { class: 'bar2d', style: { '--c': teamColor(x.i, n) } },
-        h('div', { class: 'bar-pct', html: (c.sg ? `${x.s.done}/${x.N}` : Math.round(x.h * 100) + '%') + fvTag(x) }),
+        h('div', { class: 'bar-pct', html: (c.sg ? `${x.s.done}/${x.N}` : x.pts + '점') + fvTag(x) }),
         h('div', { class: 'bar-col' }, h('div', { class: 'bar-fill', style: { height: Math.round(x.h * 100) + '%' } }, h('span', { class: 'bar-ch' }, x.fr ? '🏆' : x.dir < 0 ? '😵' : '🧗'))),
         h('div', { class: 'bar-name' }, x.name))));
     }
@@ -393,7 +393,7 @@ function playScreen() {
       const pct = Math.max(0, Math.min(1, x.left / c.sec));
       const state = x.fr ? (c.sg && !x.gd ? '🧐 채점 중' : `${x.fr}등 완주` + (c.sg ? ' · 채점 끝' : '')) : x.wait ? '🔔 바통 터치!' : `${Math.ceil(x.left)}초`;
       strip.append(h('div', { class: 'scard' + (x.fr ? ' fin' : '') + (x.wait && !x.fr ? ' pass' : ''), style: { '--c': teamColor(x.i, n) } },
-        h('div', { class: 'sc-top' }, h('b', {}, x.name), h('span', { class: 'sc-prog' }, `${x.s.done}/${x.N}`), !c.sg ? h('span', { class: 'sc-acc' }, Math.round(x.s.acc * 100) + '%') : null,
+        h('div', { class: 'sc-top' }, h('b', {}, x.name), h('span', { class: 'sc-prog' }, `${x.s.done}/${x.N}`), !c.sg ? h('span', { class: 'sc-acc' }, x.pts + '점') : null,
           fvOn && x.fv.streak >= 2 && !x.fr ? h('span', { class: 'sc-fire' + (x.fv.streak % c.fvN === c.fvN - 1 ? ' hot' : '') }, '🔥' + x.fv.streak) : null,
           fvOn && x.fv.drop ? h('span', { class: 'sc-drop' }, '⬇' + x.fv.drop) : null),
         h('div', { class: 'sc-run' }, x.fr ? '' : '🏃 ' + x.runner.n),
@@ -463,7 +463,7 @@ function resultScreen() {
       h('td', { class: 'tot' }, x.total)))));
   const mklBtn = r.cls ? h('button', { class: 'btn gold', onclick: mklOpen }, r.mklSent ? '💰 MKL 보냄' : '💰 MKL 주기') : null;
   app.append(head, h('div', { class: 'result' }, h('div', { class: 'panel' }, tbl,
-    h('p', { class: 'hint' }, `정답 1개 ${c.pt}점 · 먼저 다 푼 순서로 시간 가점(1등 ${c.tb})` + (c.sg ? ` · 자가 채점 판단이 맞으면 +${c.sOk}, 틀리면 −${c.sBad}` : '') + (feverOn(c) ? ` · 🔥 다른 모둠 ${c.fvN}연속 정답마다 한 칸 −${c.fvPt}` : '')),
+    h('p', { class: 'hint' }, `정답 1개 ${c.pt}점 · 먼저 다 푼 순서로 시간 가점(1등 ${c.tb})` + (c.sg ? ` · 자가 채점 판단이 맞으면 +${c.sOk}, 틀리면 −${c.sBad}` : '') + (feverOn(c) ? ` · 🔥 다른 모둠 ${c.fvN}연속 정답마다 한 칸(만점의 10%) −${rungPts(arr(r.qs).length, c.pt)}` : '')),
     h('div', { class: 'row c' }, mklBtn,
       h('button', { class: 'btn pri', onclick: again }, '🔁 같은 모둠·새 문제로 한 판 더'),
       h('button', { class: 'btn', onclick: async () => { if (await ask('처음 화면으로 갈까요? (방이 닫혀요)')) { await api.remove(roomPath()); store('rl_host_room', null); } } }, '🏠 처음으로')))));
