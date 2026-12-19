@@ -22,7 +22,7 @@ MKL WORLD 앱 묶음(체크보드·골든벨·팀게임·원리 원정대)과 �
 
 **첫 화면(`index.html` 방 번호 없음)** = 인트로: 사다리 그림 · 방 번호 4칸 · 하는 법 4단계 · 선생님 줄(🖥️ 게임 열기·🤖 혼자 체험·🔧 연결 안내, `?fb=` 는 이어 붙임 — **학생 화면엔 숨김**, 주소 끝 `?t=1` 일 때만 보임. 선생님은 host.html·자체개발앱 허브로). 이 기기에 연결 코드가 없으면 방 번호 칸 대신 'QR로 들어와요'.
 **글꼴**: 다른 앱과 같은 짝 — 제목 Jua(Google Fonts), 본문 Pretendard(`cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css`).
-자체개발앱 허브(`myapps` index·admin·ops)에 들어가 있다.
+자체개발앱 허브(`myapps` index·admin·ops)에 들어가 있다. 체크보드(classcheck) 바로가기에도 있다(2026-12-20, 키 `relay` — 학생 🚀 `../relay/`, 선생님 `../relay/host.html`, 설정에서 끄고 켬).
 
 빌드 없음. GitHub Pages 캐시 때문에 js/css 를 고치면 `host.html`·`index.html` 의 `?v=` 를 올린다.
 
