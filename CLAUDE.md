@@ -20,7 +20,7 @@ MKL WORLD 앱 묶음(체크보드·골든벨·팀게임·원리 원정대)과 �
 | `database.rules.json` | 보안 규칙 |
 | `vendor/` | three.js 0.170 · qrcodejs (학교망이 CDN 을 막아도 되게) |
 
-**첫 화면(`index.html` 방 번호 없음)** = 인트로: 사다리 그림 · 방 번호 4칸 · 하는 법 4단계 · 선생님 줄(🖥️ 게임 열기·🤖 혼자 체험·🔧 연결 안내, `?fb=` 는 이어 붙임). 이 기기에 연결 코드가 없으면 방 번호 칸 대신 'QR로 들어와요'.
+**첫 화면(`index.html` 방 번호 없음)** = 인트로: 사다리 그림 · 방 번호 4칸 · 하는 법 4단계 · 선생님 줄(🖥️ 게임 열기·🤖 혼자 체험·🔧 연결 안내, `?fb=` 는 이어 붙임 — **학생 화면엔 숨김**, 주소 끝 `?t=1` 일 때만 보임. 선생님은 host.html·자체개발앱 허브로). 이 기기에 연결 코드가 없으면 방 번호 칸 대신 'QR로 들어와요'.
 **글꼴**: 다른 앱과 같은 짝 — 제목 Jua(Google Fonts), 본문 Pretendard(`cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css`).
 자체개발앱 허브(`myapps` index·admin·ops)에 들어가 있다.
 
