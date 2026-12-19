@@ -1,4 +1,4 @@
-// 🪜 문제 이어달리기 — 학생(아이패드) 화면
+// 🪜 이어달리기 — 학생(아이패드) 화면
 // 들어가기: 방 번호 → (각자 접속) 체크보드 명단에서 내 이름 고르기 / 이름 쓰고 모둠 고르기 · (모둠 대표) 모둠 기기 자리 잡기
 // 경기: 내 차례 = 문제 풀기(시간 안에 최대한 많이) · 아니면 잠김 → 다 풀면(자가 채점 모드) 우리 모둠 O·X 채점 → 결과
 import { GAMES, gameCard, hrefTo, findGame } from './series.js';
@@ -89,7 +89,7 @@ function codeScreen(err, noFb) {
   app.append(h('div', { class: 'intro code' },
     h('div', { class: 'i-left' },
       h('div', { class: 'i-hero' }, art,
-        h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🪜'), '문제 이어달리기'),
+        h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🪜'), '이어달리기'),
         h('p', { class: 'i-sub' }, '모둠 주자가 차례로 풀고 바통을 넘겨요. 맞힐수록 위로, 앞으로!')),
       h('div', { class: 'i-how' }, h('h3', {}, '🎲 이렇게 놀아요'),
         h('ol', { class: 'i-steps' },
@@ -188,7 +188,7 @@ function teamHead(r, t, extra) {
 /* ================= 들어가기 ================= */
 function joinView(r) {
   const c = cfgOf(r), teams = arr(r.teams), n = teams.length, uid = ME.api.uid, api = ME.api;
-  const el = h('div', { class: 'join' }, h('h1', { class: 'logo' }, '🪜 문제 이어달리기'));
+  const el = h('div', { class: 'join' }, h('h1', { class: 'logo' }, '🪜 이어달리기'));
   if (c.mode === 'rep') {
     el.append(h('p', { class: 'lead' }, '📱 이 아이패드는 우리 모둠 대표 기기예요. 모둠을 골라요.'),
       h('div', { class: 'team-grid' }, teams.map((t, i) => {

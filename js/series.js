@@ -8,7 +8,7 @@ const frames = `<svg viewBox="0 0 200 130" aria-hidden="true"><path d="M0 116q50
 const talk = `<svg viewBox="0 0 200 130" aria-hidden="true"><path d="M0 116q50-12 100 0t100 0v14H0z" fill="#b8f0d6"/>${[[42, '#ff8a9e', '스'], [100, '#ffd23f', '파'], [158, '#5fe0c0', '?']].map(([x, c, t], i) => `<g><rect x="${x - 22}" y="${20 + (i % 2) * 8}" width="44" height="38" rx="12" fill="#fff" stroke="#26233a" stroke-width="2.5"/><path d="M${x - 6} ${58 + (i % 2) * 8}l4 9 6-9z" fill="#fff" stroke="#26233a" stroke-width="2.5" stroke-linejoin="round"/><rect x="${x - 7}" y="${57 + (i % 2) * 8}" width="14" height="3" fill="#fff"/><text x="${x}" y="${48 + (i % 2) * 8}" text-anchor="middle" font-family="Jua" font-size="24" fill="#26233a">${t}</text><rect x="${x - 15}" y="80" width="30" height="30" rx="12" fill="${c}" stroke="#26233a" stroke-width="2.5"/><circle cx="${x - 5}" cy="92" r="2.2" fill="#26233a"/><circle cx="${x + 5}" cy="92" r="2.2" fill="#26233a"/><path d="M${x - 4} 100q4 ${i === 2 ? -3 : 4} 8 0" stroke="#26233a" stroke-width="2" fill="none" stroke-linecap="round"/></g>`).join('')}</svg>`;
 
 export const GAMES = [
-  { k: 'relay', ns: 'rooms', base: '', ico: '🪜', n: '문제 이어달리기', d: '모둠 주자가 차례로 문제를 풀고 바통을 넘겨요', col: '#3d8bff', art: ladder },
+  { k: 'relay', ns: 'rooms', base: '', ico: '🪜', n: '이어달리기', d: '모둠 주자가 차례로 문제를 풀고 바통을 넘겨요', col: '#3d8bff', art: ladder },
   { k: 'draw', ns: 'draw', base: 'draw/', ico: '🎨', n: '이어그리기', d: '1번만 제시어를 보고 그리면, 친구가 이어 그리고, 마지막 친구가 맞혀요', col: '#ff8a5c', art: frames },
   { k: 'say', ns: 'say', base: 'say/', ico: '🗣️', n: '이어말하기', d: '한 글자씩 맞춰 낱말 만들기 · 주제에 맞는 낱말 차례로 대기', col: '#2bb673', art: talk },
 ];

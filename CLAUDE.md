@@ -1,6 +1,6 @@
-# CLAUDE.md — 🪜 문제 이어달리기 (relay) 규칙집
+# CLAUDE.md — 🪜 이어달리기 (relay) 규칙집
 
-이종대왕 선생님의 '문제 이어달리기' 수업놀이를 웹앱으로. 모둠 주자가 **정해진 초만큼** 차례로 문제를 풀고 바통을 넘긴다.
+이종대왕 선생님의 '문제 이어달리기' 수업놀이를 웹앱으로 — 앱 이름은 **이어달리기**(2026-12-20, 이어하기 시리즈에 맞춰 '문제'를 뺌). 모둠 주자가 **정해진 초만큼** 차례로 문제를 풀고 바통을 넘긴다.
 교실 TV 에는 와글와글 팀게임처럼 **3D 무대** — 모둠 캐릭터가 **점수만큼 사다리를 오르거나(🪜) 트랙을 달린다(🏃)**.
 MKL WORLD 앱 묶음(체크보드·골든벨·팀게임·원리 원정대)과 같은 GitHub 계정 Pages 에 나란히 둔다(`../wonri-engine/`, `../goldenbell/` 상대 경로로 읽음).
 
@@ -10,7 +10,7 @@ MKL WORLD 앱 묶음(체크보드·골든벨·팀게임·원리 원정대)과 �
 | `host.html` + `js/host.js` + `css/host.css` | 진행(교사·TV): ① 문제 범위 고르기 → ② 대기실(QR·모둠·규칙) → ③ 경기(3D 사다리·아래 모둠 카드) → ④ 결과(시상대·점수표·💰 MKL) |
 | `index.html` + `js/student.js` + `css/student.css` | 학생(아이패드): 들어가기 → 대기 → 내 차례 풀기 / 잠김 → (자가 채점) → 결과·답 돌아보기 |
 | `js/stage3d.js` | 🧊 3D 무대(`window.Stage3D`): 맑은 날 운동장 + 모둠별 사다리(10칸)·꼭대기 종·완주 깃발 + 팀게임 꼬마 캐릭터. `lobby / race / podium / idle`. 계산은 하지 않고 받은 값만 그린다. 못 켜면 host.js 가 2D 막대 |
-| `js/bank.js` | 문제 범위·문제 만들기(표준 모양으로) — 수학=wonri-engine 단원 드릴, 어휘=`data/vocab.js`, 사회=`data/social.js` + 5-2 역사는 골든벨 `data/questions.js` 그대로, 내 문제=localStorage `rl_sets` |
+| `js/bank.js` | 문제 범위·문제 만들기(표준 모양으로) — 수학=wonri-engine 단원 드릴, 어휘=`data/vocab.js`, 사회=`data/social.js`, **🔔 골든벨 문제**(아래 §6), 내 문제=localStorage `rl_sets` |
 | `js/score.js` | 점수 계산 **한 곳**(진행·학생이 같이 씀) |
 | `js/check.js` | 정답 검사(수는 값 비교: 0.5 = 1/2, 대분수 '2 1/3' / 글은 띄어쓰기·부호 무시 + 인정 답안) · 초성 |
 | `js/mkl.js` | 💰 체크보드 연결(팀게임 mkl.js 와 같은 규약): 📋 모둠 그대로 / 🎲 명단 무작위 / 끝나면 MKL 주기 |
@@ -82,7 +82,8 @@ mklSent   이 경기 MKL 보냄
 
 ## 6. 문제 넣기
 - 어휘·사회: `js/data/vocab.js` · `js/data/social.js` 에 같은 모양으로 한 줄씩. 수학은 wonri-engine 단원(drill.types) 그대로 — 엔진을 고치면 여기도 바뀐다.
-- 5-2 역사는 골든벨 문제은행을 읽는다 → 골든벨에 문제를 더하면 여기도 나온다(단답·OX·객관식 모두).
+- 🔔 **골든벨 문제 칸**(2026-12-20, `bank.js` `goldenbell()`·`gbInfo`·`gbReset`): 골든벨 문제은행을 그대로 함께 쓴다 — ① 기본 문제 `../goldenbell/data/questions.js`(모든 과목) ② 골든벨 진행 화면 [📚 문제은행]에서 선생님이 올리거나 고친 문제 = 골든벨 Firebase 의 `practice/{custom, alts}` 사본(골든벨 '혼자 연습에 내 문제도 열기'가 켜져 있을 때 생김, 규칙 `auth != null` 읽기). 두 번째 Firebase 앱 `gb-share`(골든벨 연결 코드는 `../goldenbell/js/config.js` 의 DEFAULT_FB, 못 읽으면 `GB_FB_FALLBACK`)로 익명 로그인해 한 번 읽고, 6초 안에 안 되면 기본 문제만. 합치는 법은 골든벨 `bank.js load()` 와 같다(같은 ID = 고친 문제가 덮음, `del` = 지운 기본 문제 뺌, alts = 추가 인정 답안).
+  묶음(과목 · 분류) → 소단원 → 차시. 단원 id `b:{묶음}|{소단원}(|{차시})`(encodeURIComponent + '.'→%2E — 범위 이름표가 Firebase 키라서). 예전 방의 `g:소단원|차시`(5학년 역사)도 그대로 만든다. 그림 칸은 문제 아래 `.qimg`. 골든벨이 숨긴 범위(practice/hide)는 혼자 연습용이라 여기서는 안 숨김. 화면 [🔄 다시 불러오기].
 - 진행 화면 ✏️ 내 문제: `문제 | 정답 | 인정답안(쉼표)` 한 줄씩 (엑셀 두 칸 붙여넣기 가능).
 
 ## 7. 엣지케이스 (점검 완료)

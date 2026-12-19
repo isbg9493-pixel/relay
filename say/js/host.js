@@ -36,7 +36,7 @@ function needCode(msg) {
   const inp = h('input', { class: 'inp', placeholder: 'apiKey.projectId.region' });
   app.append(h('div', { class: 'center-box' }, h('div', { class: 'panel narrow' },
     h('h2', {}, '🔌 Firebase 연결 코드가 필요해요'), msg ? h('p', { class: 'warn' }, msg) : null,
-    h('p', { class: 'hint' }, '문제 이어달리기와 같은 연결 코드를 써요. 처음이면 ', h('a', { href: '../setup.html' }, '연결 안내'), '를 따라 만들어요.'),
+    h('p', { class: 'hint' }, '이어달리기와 같은 연결 코드를 써요. 처음이면 ', h('a', { href: '../setup.html' }, '연결 안내'), '를 따라 만들어요.'),
     inp, h('button', { class: 'btn pri wide', onclick: () => { const c = inp.value.trim(); if (!configFromCode(c)) return toast('코드 모양이 달라요'); saveCode(c); location.reload(); } }, '연결하기'),
     h('button', { class: 'btn wide', onclick: () => { location.href = 'host.html?demo=1'; } }, '🤖 연결 없이 체험해 보기 (가상 학생)'))));
 }
@@ -460,7 +460,7 @@ function endScreen() {
     }).filter(Boolean).sort((a, b) => b.amt - a.amt || a.t - b.t);
     if (!plan.length) return toast('체크보드 명단에서 이름을 고르고 들어온 학생이 없어요');
     const inputs = [], cells = [];
-    const body = h('div', { class: 'mkl' }, h('p', { class: 'hint' }, `참가 ${MKL.MKL_RULE.join} · 1등 모둠 +${MKL.MKL_RULE.first} · 2등 +${MKL.MKL_RULE.second} · 3등 +${MKL.MKL_RULE.third}. 문제 이어달리기와 같은 '이어달리기' 하루 상한을 함께 써요.` + (c.mode === 'rep' ? ' 모둠 아이패드 방식이라 모둠원 모두가 나와요 — 결석한 친구는 0으로.' : '')),
+    const body = h('div', { class: 'mkl' }, h('p', { class: 'hint' }, `참가 ${MKL.MKL_RULE.join} · 1등 모둠 +${MKL.MKL_RULE.first} · 2등 +${MKL.MKL_RULE.second} · 3등 +${MKL.MKL_RULE.third}. 이어달리기와 같은 하루 상한을 함께 써요.` + (c.mode === 'rep' ? ' 모둠 아이패드 방식이라 모둠원 모두가 나와요 — 결석한 친구는 0으로.' : '')),
       h('div', { class: 'mkl-rows' }, plan.map(p => {
         const inp = h('input', { type: 'number', min: 0, max: 5, value: p.amt, class: 'num' }), res = h('span', { class: 'mres' });
         inputs.push(inp); cells.push(res);

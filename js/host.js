@@ -1,10 +1,10 @@
-// 🪜 문제 이어달리기 — 진행(교사·TV) 화면
+// 🪜 이어달리기 — 진행(교사·TV) 화면
 // 흐름: ① 문제 범위 고르기 → ② 방 열기(대기실: QR·모둠·규칙) → ③ 경기(3D 사다리 현황) → ④ 결과(시상대·점수표·💰 MKL)
 import { GAMES, gameCard, hrefTo } from './series.js';
 import { connect, findCode, configFromCode, saveCode, isDemo } from './fb.js';
 import * as DEMO from './demo.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, mmss, unlockAudio } from './util.js';
-import { SUBJECTS, listUnits, build, mySets, saveMySets, parseLines, toLines } from './bank.js';
+import { SUBJECTS, listUnits, build, gbInfo, gbReset, mySets, saveMySets, parseLines, toLines } from './bank.js';
 import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, feverLive, cutRun, selfPts, stepWord, rungPts, livePts } from './score.js';
 import * as MKL from './mkl.js';
 
@@ -65,7 +65,7 @@ function needCode(msg) {
 async function pickScreen() {
   screen('pick'); S3() && S3().idle();
   const body = h('div', { class: 'pick' });
-  app.append(header('🪜 문제 이어달리기', '문제 범위 고르기'), body);
+  app.append(header('🪜 이어달리기', '문제 범위 고르기'), body);
   if (!isDemo()) body.before(h('button', { class: 'link i-back pk-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'));
   const tabs = h('div', { class: 'tabs' }), grades = h('div', { class: 'chips' }), units = h('div', { class: 'units' });
   const basket = h('div', { class: 'basket' }), preview = h('div', { class: 'preview' });
@@ -83,6 +83,16 @@ async function pickScreen() {
   }
   function drawGrades() {
     clear(grades); const s = SUBJECTS.find(x => x.id === H.subj);
+    if (s.id === 'gb') {
+      // 🔔 골든벨 문제은행 함께 쓰기 — 불러온 문제 수·선생님 문제 연결 상태
+      const info = h('span', { class: 'hint' }, s.note);
+      grades.append(h('button', { class: 'btn small', onclick: () => { gbReset(); drawUnits(); } }, '🔄 다시 불러오기'), info);
+      H.gbInfo = () => {
+        const f = gbInfo.fb === 'ok' ? `골든벨에서 올린 문제 ${gbInfo.custom}개` : gbInfo.fb === 'off' ? '골든벨에서 올린 문제는 아직 없어요(또는 골든벨 [📚 문제은행] → ‘혼자 연습에 내 문제도 열기’가 꺼짐)' : gbInfo.fb === 'fail' ? '골든벨에 연결하지 못해 기본 문제만 보여요' : '';
+        info.textContent = `기본 문제 ${gbInfo.base}개` + (f ? ' · ' + f : '');
+      };
+      return;
+    }
     if (!s.grades.length) { grades.append(h('button', { class: 'btn small', onclick: setsEditor }, '✏️ 내 문제 세트 만들기·고치기')); return; }
     s.grades.forEach(g => grades.append(h('button', { class: 'chip' + (H.grade === g ? ' on' : ''), onclick: () => { H.grade = g; drawGrades(); drawUnits(); } }, g + '학년')));
     grades.append(h('span', { class: 'hint' }, s.note));
@@ -92,10 +102,11 @@ async function pickScreen() {
     let list = [];
     try { list = await listUnits(H.subj, H.grade); } catch (e) { clear(units); units.append(h('p', { class: 'warn' }, H.subj === 'math' ? '원리 원정대 엔진(wonri-engine)을 못 불러왔어요. 같은 GitHub 계정의 wonri-engine Pages 가 켜져 있는지 확인해 주세요.' : '문제를 못 불러왔어요.')); return; }
     clear(units);
+    if (H.subj === 'gb' && H.gbInfo) H.gbInfo();
     if (!list.length) { units.append(h('p', { class: 'hint' }, H.subj === 'my' ? '아직 만든 세트가 없어요. 위 단추로 만들어 보세요.' : '이 학년 문제는 아직 없어요.')); return; }
     const terms = [...new Set(list.map(u => u.term))];
     for (const term of terms) {
-      const box = h('div', { class: 'term' }, h('h4', {}, term ? term + '학기' : '내 세트',
+      const box = h('div', { class: 'term' }, h('h4', {}, typeof term === 'string' ? '🔔 ' + term : term ? term + '학기' : '내 세트',
         h('button', { class: 'link', onclick: () => { list.filter(u => u.term === term).forEach(u => addSel(u.id, label(u))); drawUnits(); drawBasket(); } }, '모두 고르기')));
       list.filter(u => u.term === term).forEach(u => {
         const on = H.sel.includes(u.id);
@@ -104,16 +115,21 @@ async function pickScreen() {
             h('span', { class: 'ck' }, on ? '✔' : ''), h('span', { class: 'un' }, u.name), h('span', { class: 'cnt' }, u.n ? u.n + '문제' : '♾️ 새로 생성')));
         if (u.parts && u.parts.length) row.append(h('div', { class: 'parts' }, u.parts.map(p => {
           const pon = H.sel.includes(p.id);
-          return h('button', { class: 'chip sm' + (pon ? ' on' : ''), onclick: () => { H.sel = H.sel.filter(x => x !== u.id); toggleSel(p.id, `5학년 역사 ${u.name.split(' ')[0]} ${p.name}`); drawUnits(); drawBasket(); } }, p.name + ' ' + p.n);
+          return h('button', { class: 'chip sm' + (pon ? ' on' : ''), onclick: () => { H.sel = H.sel.filter(x => x !== u.id); toggleSel(p.id, `🔔 ${u.pl} ${p.name}`); drawUnits(); drawBasket(); } }, p.name + ' ' + p.n);
         })));
         box.append(row);
       });
       units.append(box);
     }
   }
-  const label = u => { const s = SUBJECTS.find(x => x.id === H.subj); return `${s.icon} ${s.grades.length ? H.grade + '학년 ' + (u.term ? u.term + '학기 ' : '') : ''}${u.name}`; };
+  const label = u => { const s = SUBJECTS.find(x => x.id === H.subj); if (u.pl) return `${s.icon} ${u.pl}`; return `${s.icon} ${s.grades.length ? H.grade + '학년 ' + (u.term ? u.term + '학기 ' : '') : ''}${u.name}`; };
   function addSel(id, name) { if (!H.sel.includes(id)) H.sel.push(id); H.selName[id] = name; H.qs = null; }
-  function toggleSel(id, name) { if (H.sel.includes(id)) H.sel = H.sel.filter(x => x !== id); else { if (id.startsWith('g:') && id.includes('|')) H.sel = H.sel.filter(x => x !== id.split('|')[0]); addSel(id, name); } H.qs = null; }
+  // 단원과 그 조각(차시)은 함께 고르지 않는다: 조각을 고르면 단원이, 단원을 고르면 조각들이 빠짐
+  function toggleSel(id, name) {
+    if (H.sel.includes(id)) H.sel = H.sel.filter(x => x !== id);
+    else { H.sel = H.sel.filter(x => !(id.startsWith(x + '|') || x.startsWith(id + '|'))); addSel(id, name); }
+    H.qs = null;
+  }
   function drawBasket() {
     clear(basket); clear(preview);
     if (!H.sel.length) { basket.append(h('p', { class: 'hint' }, '왼쪽에서 단원을 골라요.')); return; }
@@ -195,7 +211,7 @@ function lobbyScreen() {
   try { new window.QRCode(qr, { text: url, width: 360, height: 360, correctLevel: window.QRCode.CorrectLevel.M }); } catch (e) { qr.textContent = '아래 주소로 접속'; }
   const teamsBox = h('div', { class: 'teams' }), rulesBox = h('div', { class: 'rules' }), info = h('div', { class: 'qinfo' });
   const nTeam = h('span'); let manualN = arr(H.room.teams).length || 4;
-  app.append(header('🪜 문제 이어달리기 · 대기실', '', code),
+  app.append(header('🪜 이어달리기 · 대기실', '', code),
     h('div', { class: 'lobby' },
       h('section', { class: 'panel join' }, qr, h('div', { class: 'big-code' }, code), h('div', { class: 'url' }, url),
         h('p', { class: 'hint' }, '아이패드로 QR을 찍거나 주소로 들어와요.'), info),
@@ -331,7 +347,7 @@ function lobbyScreen() {
 function playScreen() {
   screen('play');
   const api = H.api;
-  const head = header(cfgOf(H.room).stage === 'track' ? '🏃 문제 이어달리기' : '🪜 문제 이어달리기', H.room.label || '', H.code);
+  const head = header(cfgOf(H.room).stage === 'track' ? '🏃 이어달리기' : '🪜 이어달리기', H.room.label || '', H.code);
   const clock = h('span', { class: 'clock' }, '0:00');
   head.querySelector('.hd-right').prepend(clock,
     h('button', { class: 'btn small', onclick: async () => { if (await ask('지금 끝내고 결과를 볼까요? (못 푼 문제는 틀린 것으로)')) finish(true); } }, '🏁 끝내기'),

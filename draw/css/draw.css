@@ -1,4 +1,4 @@
-/* 🎨 이어그리기 — 문제 이어달리기(base·host·student.css) 위에 얹는 것만 */
+/* 🎨 이어그리기 — 이어달리기(base·host·student.css) 위에 얹는 것만 */
 
 /* ---------- 그림판 ---------- */
 .board { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #fff; border: 4px solid var(--ink); border-radius: 16px; overflow: hidden; box-shadow: 0 6px 0 rgba(38, 35, 58, .18); }
