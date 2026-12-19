@@ -370,17 +370,25 @@ function runView(r, t) {
 /* ================= 친구 차례: 잠김 ================= */
 function lockView(r, t) {
   const api = ME.api, uid = api.uid, n = arr(r.teams).length;
+  // 기다리는 화면: 가운데 카드 하나 — 지금 누구 차례 · 남은 시간 · 내 차례까지 · 달리는 순서 줄 · 우리 모둠 진행 막대
   const big = h('div', { class: 'lock-who' }), sub = h('div', { class: 'lock-sub' }), timer = h('div', { class: 'lock-time' }), prog = h('div', { class: 'prog' });
-  const el = h('div', { class: 'lock', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), h('div', { class: 'lock-ic' }, '🔒'), big, timer, sub);
+  const chain = h('div', { class: 'w-chain' }), bar = h('div', { class: 'w-prog' }, h('i'), h('span'));
+  const el = h('div', { class: 'lock', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog),
+    h('div', { class: 'wait-card' }, h('div', { class: 'lock-ic' }, '🔒'), big, timer, sub, chain, bar));
   function show() {
     const room = ME.room, T = teamsOf(room.run)[t]; if (!T) return;
     const c = cfgOf(room), mem = arr(T.mem), M = Math.max(1, mem.length), my = mem.findIndex(m => m.u === uid), runner = mem[T.turn % M] || {};
-    const s = stats(T, arr(room.qs).length);
-    prog.textContent = `${T.pos}/${arr(room.qs).length}`;
+    const N = arr(room.qs).length, s = stats(T, N);
+    prog.textContent = `${T.pos}/${N}`;
     big.textContent = `지금은 ${runner.n || '친구'} 차례`;
     const gap = my < 0 ? -1 : (my - T.turn + M) % M;
     sub.className = 'lock-sub' + (gap === 1 ? ' next' : '');
-    sub.textContent = my < 0 ? '곧 우리 모둠 순서에 들어가요' : gap === 1 ? '⚡ 다음은 나! 준비해요' : `내 차례까지 ${gap}명` + (c.sg ? '' : ` · 우리 모둠 맞힌 문제 ${s.ok}개`);
+    sub.textContent = my < 0 ? '곧 우리 모둠 순서에 들어가요' : gap === 1 ? '⚡ 다음은 나! 준비해요' : `내 차례까지 ${gap}명`;
+    // 달리는 순서: 지금 주자부터 한 바퀴
+    clear(chain);
+    for (let k = 0; k < M; k++) { const i = (T.turn + k) % M, m = mem[i] || {}; chain.append(h('span', { class: 'w-p' + (k === 0 ? ' cur' : '') + (i === my ? ' me' : '') }, k === 0 ? '🏃 ' : '', m.n || '')); }
+    bar.firstChild.style.width = (N ? T.pos / N * 100 : 0) + '%';
+    bar.lastChild.textContent = c.sg ? `우리 모둠 ${T.pos} / ${N}문제 풀었어요` : `우리 모둠 ${T.pos} / ${N}문제 · 맞힌 문제 ${s.ok}개`;
   }
   function tick() {
     const room = ME.room, T = teamsOf(room.run)[t]; if (!T) return;

@@ -79,3 +79,40 @@ p.hint.c { text-align: center; }
 .sy-art svg g:nth-of-type(2) text { animation-delay: .4s; } .sy-art svg g:nth-of-type(3) text { animation-delay: .8s; }
 @keyframes syPop { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.25); } }
 @media (max-width: 560px) { .sy-kinds { grid-template-columns: 1fr; } }
+
+/* ---------- 게임 중 화면 다듬기 (2026-12-20) ---------- */
+.sy-board { background: #fff; border: 4px solid var(--ink); border-radius: 24px; padding: 18px 16px 16px; display: grid; gap: 14px; justify-items: center; box-shadow: 0 6px 0 rgba(38, 35, 58, .18); }
+.sy-state { display: grid; gap: 8px; justify-items: center; text-align: center; width: 100%; }
+.sy-big { font-family: var(--display); font-size: clamp(1.5rem, 4vw, 2.1rem); }
+.sy-state.sent .sy-big { color: var(--ok); }
+.sy-state .w-prog { max-width: 420px; }
+.sy-sub { font-weight: 800; color: var(--sub); }
+.sy-act { width: 100%; max-width: 520px; }
+.sy-slot.mine-in .sy-box { background: #d9f7e8; border: 4px solid var(--ok); color: var(--ink); width: clamp(64px, 18vw, 96px); font-size: clamp(2.2rem, 8vw, 3.2rem); box-shadow: 0 4px 0 var(--ok); }
+.sy-slot.mine-in small { color: var(--ok); }
+.sy-edit { background: #fff; }
+.sy-run.chain > .who { font-family: var(--display); font-size: clamp(1.6rem, 4vw, 2.2rem); color: var(--ink); }
+.sy-run.chain .text-row .inp { font-size: 1.6rem; min-height: 64px; }
+.sy-run.chain .text-row .btn { min-width: 110px; font-size: 1.3rem; }
+.sy-wcard { width: 100%; }
+.sy-wcard.mine { background: #fffbe6; border-color: var(--ink); box-shadow: 0 8px 0 var(--ink); }
+.sy-wcard .text-row { width: 100%; }
+.sy-wcard .tbar { width: 100%; }
+.sy-listh { margin-top: 6px; }
+
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  /* 한 글자씩: 왼쪽 문제 · 오른쪽 글자 칸 */
+  .sy-run.syl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: 22px; grid-template-areas: 'head head' 'time time' 'q board'; grid-template-rows: auto auto 1fr; min-height: calc(100dvh - 60px); }
+  .sy-run.syl > .thead { grid-area: head; } .sy-run.syl > .tbar { grid-area: time; }
+  .sy-run.syl > .sy-qbox { grid-area: q; display: grid; place-content: center; gap: 12px; padding: 28px; }
+  .sy-run.syl > .sy-qbox .sy-q { font-size: clamp(2rem, 3.2vw, 3rem); }
+  .sy-run.syl > .sy-qbox .sy-n { font-size: 1.4rem; }
+  .sy-run.syl > .sy-board { grid-area: board; align-content: center; }
+  .sy-run.syl .sy-box, .sy-run.syl .sy-in, .sy-run.syl .sy-slot.mine-in .sy-box { width: 96px; }
+  /* 주제 이어대기: 왼쪽 주제·내 차례/기다림 · 오른쪽 우리 모둠 낱말 */
+  .sy-run.chain { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: 22px; align-content: start; min-height: calc(100dvh - 60px); }
+  .sy-run.chain > .thead { grid-column: 1 / -1; }
+  .sy-run.chain > :not(.thead):not(.sy-listh):not(.sy-words):not(.pass-ov) { grid-column: 1; }
+  .sy-run.chain > .sy-listh { grid-column: 2; grid-row: 2; align-self: end; }
+  .sy-run.chain > .sy-words { grid-column: 2; grid-row: 3 / span 6; background: rgba(255, 255, 255, .85); border: 3px solid var(--ink); border-radius: 20px; padding: 12px; align-content: flex-start; min-height: 300px; }
+}

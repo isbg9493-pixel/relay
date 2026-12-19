@@ -123,3 +123,20 @@ body.host.dr { background: linear-gradient(#ffe7f2, #fff6e0 45%, #e9f5ff); }
 @keyframes drRise { from { transform: scaleY(0); transform-origin: bottom; } }
 
 @media (max-width: 900px) { .sh-stage { grid-template-columns: 1fr; } }
+
+/* ---------- 아이패드 가로: 그림판은 왼쪽에 화면 높이만큼, 제시어·도구·단추는 오른쪽 세로 줄 (2026-12-20) ---------- */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  body.student.dr #app { max-width: 1160px; }
+  .dr-run { grid-template-columns: auto minmax(260px, 1fr); column-gap: 18px; align-items: start; grid-auto-flow: dense; }
+  .dr-run > .thead { grid-column: 1 / -1; }
+  .dr-run > .board { grid-column: 1; grid-row: 2 / span 6; height: min(calc(100dvh - 104px), calc((min(100vw, 1160px) - 330px) * .75)); width: auto; max-height: none; max-width: none; margin: 0; }
+  .dr-run > :not(.thead):not(.board):not(.pass-ov):not(.dr-cover) { grid-column: 2; }
+  .dr-run > .who { text-align: left; font-size: 1.4rem; margin: 0; }
+  .dr-run > .dr-word b { font-size: clamp(1.8rem, 3vw, 2.6rem); }
+  .dr-run .dr-tools { flex-direction: column; align-items: stretch; gap: 12px; background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 12px; }
+  .dr-run .dr-cols { display: grid; grid-template-columns: repeat(5, 42px); gap: 9px; justify-content: center; }
+  .dr-run .dr-sizes { justify-content: center; }
+  .dr-run .dr-sizes .btn { width: 100%; }
+  .dr-run > .dr-done { align-self: end; min-height: 76px; }
+  .dr-run.guess > .text-row .inp { font-size: 1.6rem; }
+}

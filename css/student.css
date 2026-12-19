@@ -69,7 +69,7 @@
 
 /* 잠김 */
 .lock { text-align: center; }
-.lock-ic { font-size: 5rem; margin-top: 30px; }
+.lock-ic { font-size: 4.2rem; line-height: 1.1; }
 .lock-who { font-family: var(--display); font-size: 2.2rem; }
 .lock-time { font-family: var(--display); font-size: 3rem; margin: 10px 0; }
 .lock-sub { font-weight: 900; font-size: 1.3rem; color: var(--sub); }
@@ -181,4 +181,38 @@
   .intro.code .i-title { font-size: 2.2rem; margin-top: 4px; }
   .intro.code .i-sub { font-size: .95rem; }
   .intro.code .i-steps li { padding: 8px 6px; }
+}
+
+/* ================= 게임 중 화면 다듬기 (2026-12-20, 세 놀이 공용) =================
+   · 기다리는 화면 = 화면 가운데 카드 하나(지금 누구 차례 → 남은 시간 → 내 차례까지 → 순서 줄 → 우리 모둠 진행)
+   · 아이패드 가로(900px 이상·가로가 더 긴 화면) = 왼쪽 문제/그림, 오른쪽 누르는 곳 — 스크롤 없이 한 화면 */
+.lock, .fin, .sy-waitv { min-height: calc(100dvh - 60px); display: flex; flex-direction: column; }
+.lock .thead, .fin .thead { text-align: left; }
+.wait-card { margin: auto; width: min(620px, 100%); background: rgba(255, 255, 255, .92); border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 rgba(38, 35, 58, .18); padding: 26px 24px 22px; display: grid; gap: 10px; justify-items: center; text-align: center; }
+.wait-card .msg { padding: 0; }
+.wait-card .msg .m-e { font-size: 4.2rem; }
+.wait-card .lock-time { margin: 0; }
+.w-chain { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
+.w-p { font-weight: 900; font-size: 1.05rem; padding: 6px 14px; border-radius: 999px; background: #fff; border: 2px solid rgba(38, 35, 58, .25); color: var(--sub); }
+.w-p.cur { background: var(--sun); border-color: var(--ink); color: var(--ink); animation: drCur 1s infinite alternate; }
+.w-p.me { box-shadow: 0 0 0 3px var(--sky); color: var(--ink); }
+.w-p.me::after { content: ' (나)'; font-size: .8em; color: var(--sky); }
+@keyframes drCur { to { transform: translateY(-3px); } }
+.w-prog { position: relative; width: 100%; height: 30px; border-radius: 999px; background: #f1ede2; border: 3px solid var(--ink); overflow: hidden; margin-top: 6px; }
+.w-prog i { position: absolute; inset: 0 auto 0 0; background: var(--c, var(--mint)); transition: width .4s; }
+.w-prog span { position: relative; font-weight: 900; font-size: .95rem; line-height: 24px; }
+.fin > .msg { margin: auto; width: min(620px, 100%); background: rgba(255, 255, 255, .92); border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 rgba(38, 35, 58, .18); padding: 26px 24px; }
+
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  body.student #app, body.student.dr #app { max-width: 1160px; }
+  /* 문제 이어달리기: 왼쪽 문제 · 오른쪽 답 */
+  .run { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: 22px; grid-template-areas: 'head head' 'who ans' 'time ans' 'q ans'; grid-template-rows: auto auto auto 1fr; min-height: calc(100dvh - 60px); }
+  .run > .thead { grid-area: head; } .run > .who { grid-area: who; } .run > .tbar { grid-area: time; }
+  .run > .qwrap { grid-area: q; display: grid; place-content: center; margin-bottom: 0; }
+  .run > .qwrap .qbox { font-size: clamp(1.8rem, 3vw, 2.8rem); }
+  .run > .ans { grid-area: ans; align-self: center; }
+  .run .choices { gap: 14px; }
+  .run .choice { min-height: 130px; font-size: 1.9rem; }
+  .run .choices.two .choice { min-height: 200px; }
+  .run .key { min-height: 74px; }
 }

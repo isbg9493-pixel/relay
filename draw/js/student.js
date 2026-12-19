@@ -230,7 +230,7 @@ function drawView(r, t) {
           h('button', { class: 'btn small', onclick: undo }, '↶ 되돌리기')));
     };
     pick();
-    const doneBtn = h('button', { class: 'btn pri big wide', onclick: pass }, k === L - 2 ? '✅ 다 그렸어요 ▶ 맞히는 친구에게' : '✅ 다 그렸어요 ▶ 다음 친구에게');
+    const doneBtn = h('button', { class: 'btn pri big wide dr-done', onclick: pass }, k === L - 2 ? '✅ 다 그렸어요 ▶ 맞히는 친구에게' : '✅ 다 그렸어요 ▶ 다음 친구에게');
     const passOv = h('div', { class: 'pass-ov' });
     el.append(teamHead(r, t, h('div', { class: 'prog' }, `${k + 1} / ${L - 1}번째 그림`)), h('div', { class: 'who' }, `🖍️ ${me.n} 차례`), timeEl, banner, B.el, tools, doneBtn, passOv);
     function send(s) {
@@ -337,8 +337,18 @@ function lockView(r, t) {
   else if (mi < k) { e = '✅'; tt = '내 그림을 넘겼어요!'; s = `지금 ${cur.n} ${isGuessTurn(T) ? '맞히는 중 🔍' : '이어 그리는 중 ✏️'}`; }
   else if (mi === L - 1) { e = '🔍'; tt = '나는 마지막에 맞히는 사람!'; s = `친구들 그림은 내 차례에 처음 봐요. 내 차례까지 ${mi - k}명 — 지금 ${cur.n} 그리는 중`; }
   else { e = '⏳'; tt = `내 차례까지 ${mi - k}명`; s = `나는 ${mi + 1}번째로 이어 그려요. 지금 ${cur.n} 그리는 중 ✏️ (그림은 내 차례에 봐요 🤫)`; }
-  return { el: h('div', { class: 'lock' }, teamHead(r, t), msgEl(e, tt, s),
-    h('div', { class: 'dr-chainS' }, mem.map((m, i) => h('span', { class: 'dc-p' + (i < k ? ' done' : i === k ? ' cur' : '') + (i === mi ? ' me' : '') }, h('i', {}, i === L - 1 ? '🔍' : i === 0 ? '🖍️' : '✏️'), m.n)))) };
+  const next = mi === k + 1;   // 바로 다음이 나
+  const cd = h('div', { class: 'lock-time' });
+  const view = { el: h('div', { class: 'lock' }, teamHead(r, t), h('div', { class: 'wait-card' }, msgEl(e, tt, s), cd,
+    next ? h('div', { class: 'lock-sub next' }, isGuessTurn({ turn: k + 1, mem }) ? '⚡ 다음은 나! 그림 보고 맞힐 준비' : '⚡ 다음은 나! 이어 그릴 준비') : null,
+    h('div', { class: 'dr-chainS' }, mem.map((m, i) => h('span', { class: 'dc-p' + (i < k ? ' done' : i === k ? ' cur' : '') + (i === mi ? ' me' : '') }, h('i', {}, i === L - 1 ? '🔍' : i === 0 ? '🖍️' : '✏️'), m.n))))) };
+  // 지금 친구의 남은 시간
+  view.tick = () => {
+    const T2 = teamsOf((ME.room || {}).run)[t] || T, c = cfgOf(ME.room || r), now = ME.api.now();
+    cd.textContent = now < T2.ta ? '🔔 넘기는 중!' : `⏱ ${Math.max(0, Math.ceil((T2.ta + turnSec(T2, c) * 1000 - now) / 1000))}초`;
+  };
+  view.tick();
+  return view;
 }
 function doneView(r, t) {
   const uid = ME.api.uid, c = cfgOf(r), T = teamsOf(r.run)[t], mem = arr(T.mem), L = mem.length;

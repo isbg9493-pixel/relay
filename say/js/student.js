@@ -212,32 +212,50 @@ function sylView(r, t) {
   const mem = arr(T.mem), sl = arr(T.slots), rep = c.mode === 'rep';
   // 내가 맡은 칸: 각자 아이패드 = 내 이름 칸 · 모둠 아이패드 = 아직 안 쓴 첫 칸(한 칸씩)
   const mine = rep ? [nextSlot(T, q.n)].filter(j => j < q.n) : sl.map((k, j) => [k, j]).filter(([k]) => mem[k] && mem[k].u === uid).map(([, j]) => j);
-  const el = h('div', { class: 'sy-run', style: { '--c': teamColor(t, n) } });
+  const el = h('div', { class: 'sy-run syl', style: { '--c': teamColor(t, n) } });
   const view = { el, tick: null, update: null };
   const timeEl = tbar(), slotsEl = h('div', { class: 'sy-slots big' }), inputs = {};
+  const stateEl = h('div', { class: 'sy-state' }), actEl = h('div', { class: 'sy-act' });
   const passOv = h('div', { class: 'pass-ov' });
+  let editing = false;   // 냈다가 [고치기]를 누른 동안
+  const sentAll = () => mine.length && mine.every(j => T.v && T.v[j]);
   const go = () => {
     clear(el);
     el.append(teamHead(r, t, h('div', { class: 'prog' }, `🧩 ${r.rn}판`)), timeEl,
       h('div', { class: 'sy-qbox' }, h('div', { class: 'sy-q' }, q.t), h('div', { class: 'sy-n' }, `${q.n}글자 · 말하지 말고 눈빛으로! 🤫`)),
-      slotsEl, passOv);
-    if (!mine.length) el.append(msgEl('😴', '이번 문제는 쉬어요', '친구들을 눈빛으로 응원해요! (말하면 안 돼요 🤫)'));
-    else el.append(h('button', { class: 'btn pri big wide', onclick: submit }, rep ? '✍️ 다 썼어요 ▶ 다음 친구' : '✍️ 냈어요'),
-      h('p', { class: 'hint c' }, rep ? '' : '모둠 친구가 모두 쓰기 전까지는 고칠 수 있어요.'));
+      h('div', { class: 'sy-board' }, slotsEl, stateEl, actEl), passOv);
     paint();
     if (mine.length && !matchMedia('(pointer:coarse)').matches) setTimeout(() => { const f = inputs[mine[0]]; f && f.focus(); }, 80);
   };
   function paint() {
+    const sent = !rep && sentAll() && !editing;
+    const cnt = sl.filter((_, j) => T.v && T.v[j]).length;
     clear(slotsEl);
     sl.forEach((k, j) => {
       const who = rep ? `${j + 1}번째` : (mem[k] || {}).n || '';
-      if (mine.includes(j)) {
+      if (mine.includes(j) && !sent) {
         const inp = inputs[j] || (inputs[j] = h('input', { class: 'sy-in', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': `${j + 1}번째 글자` }));
         if (!inp.value && T.v && T.v[j] && document.activeElement !== inp) inp.value = T.v[j];
         inp.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } };
         slotsEl.append(h('div', { class: 'sy-slot me' }, inp, h('small', {}, '👉 ' + (rep ? `${j + 1}번째` : '나'))));
+      } else if (mine.includes(j)) {
+        // 낸 내 칸: 내 글자는 나만 보임(초록)
+        slotsEl.append(h('div', { class: 'sy-slot mine-in' }, h('div', { class: 'sy-box' }, T.v[j]), h('small', {}, '✔ 나')));
       } else slotsEl.append(h('div', { class: 'sy-slot' + (T.v && T.v[j] ? ' in' : '') }, h('div', { class: 'sy-box' }, T.v && T.v[j] ? '✔' : '?'), h('small', {}, who)));
     });
+    clear(stateEl); clear(actEl);
+    if (!mine.length) {
+      stateEl.append(h('div', { class: 'sy-big' }, '😴 이번 문제는 쉬어요'), h('div', { class: 'sy-sub' }, `친구들을 눈빛으로 응원해요! (말하면 안 돼요 🤫) · ${cnt} / ${q.n}칸 썼어요`));
+    } else if (sent) {
+      stateEl.className = 'sy-state sent';
+      stateEl.append(h('div', { class: 'sy-big' }, '✔ 냈어요! 친구들 기다리는 중'), h('div', { class: 'w-prog' }, h('i', { style: { width: cnt / q.n * 100 + '%' } }), h('span', {}, `${cnt} / ${q.n}칸 썼어요`)),
+        h('div', { class: 'sy-sub' }, '모두 쓰면 우리 모둠 완성! 그 전까지는 고칠 수 있어요.'));
+      actEl.append(h('button', { class: 'btn big wide sy-edit', onclick: () => { editing = true; paint(); setTimeout(() => { const f = inputs[mine[0]]; if (f) { f.focus(); f.select(); } }, 50); } }, '✏️ 고치기'));
+    } else {
+      stateEl.className = 'sy-state';
+      stateEl.append(h('div', { class: 'sy-sub' }, mine.length > 1 ? `내 칸이 ${mine.length}개예요 — 칸마다 한 글자씩!` : '내 칸에 한 글자만 써요'));
+      actEl.append(h('button', { class: 'btn pri big wide', onclick: submit }, rep ? '✍️ 다 썼어요 ▶ 다음 친구' : editing ? '✍️ 다시 내기' : '✍️ 냈어요'));
+    }
   }
   let busy = false;
   async function submit() {
@@ -253,18 +271,23 @@ function sylView(r, t) {
     const res = await api.tx(P('run/T/' + t), cur => {
       if (!cur || cur.done) return;
       cur.v = Object.assign({}, cur.v || {}, vals);
-      // 각자 아이패드면 바뀌는 순간 다른 칸도 확인 — 다 차면 완성(잠금)
+      // 다 차면 완성(잠금)
       let all = true; for (let j = 0; j < q.n; j++) if (!cur.v[j]) all = false;
       if (all) cur.done = api.now();
       return cur;
     }).catch(() => ({ committed: false }));
     busy = false;
     if (!res.committed) return toast('이미 완성됐어요');
-    sfx.ok();
-    if (!rep) toast('냈어요! 친구들을 기다려요 ✔');
+    sfx.ok(); editing = false;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    T = teamsOf((ME.room || r).run)[t] || T; T.v = Object.assign({}, T.v || {}, vals); paint();
   }
-  view.update = rr => { T = teamsOf(rr.run)[t] || T; paint(); };
+  view.update = rr => { T = teamsOf(rr.run)[t] || T; if (document.activeElement && document.activeElement.classList.contains('sy-in')) { refreshOthers(); return; } paint(); };
+  // 내가 쓰는 중이면 입력칸은 그대로 두고 친구 칸(✔/?)만 바꿈 — 아이패드 키보드가 닫히지 않게
+  function refreshOthers() {
+    const boxes = slotsEl.querySelectorAll('.sy-slot:not(.me)');
+    let b = 0; sl.forEach((k, j) => { if (mine.includes(j)) return; const el2 = boxes[b++]; if (!el2) return; const on = !!(T.v && T.v[j]); el2.classList.toggle('in', on); el2.firstChild.textContent = on ? '✔' : '?'; });
+  }
   view.tick = () => {
     const now = api.now();
     if (now < run.at) { passOv.className = 'pass-ov on'; passOv.innerHTML = `<div>준비!</div><b>${Math.ceil((run.at - now) / 1000)}</b><span>TV를 봐요</span>`; }
@@ -299,15 +322,19 @@ function chainView(r, t) {
   else if (mine) {
     inp = h('input', { class: 'inp big', placeholder: `${tp.name} 하나!`, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'send' });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } });
-    el.append(h('div', { class: 'who' }, `🗣️ ${cur.n} 차례!`), timeEl, h('div', { class: 'text-row' }, inp, h('button', { class: 'btn pri', onclick: submit }, '내기!')), passOv);
+    el.append(h('div', { class: 'wait-card sy-wcard mine' }, h('div', { class: 'lock-who' }, `🗣️ ${cur.n} 차례!`), timeEl, h('div', { class: 'text-row' }, inp, h('button', { class: 'btn pri', onclick: submit }, '내기!')),
+      h('div', { class: 'sy-sub' }, `${tp.name}에 맞는 낱말 하나 · 이미 나온 낱말은 안 돼요`)), passOv);
     setTimeout(() => inp.focus(), 80);
-  } else el.append(h('div', { class: 'who' }, `지금 ${cur.n} 차례`), timeEl, h('p', { class: 'hint c' }, myWait()));
-  el.append(h('div', { class: 'sy-listh' }, '우리 모둠이 댄 낱말 ', cnt), list);
-  function myWait() {
-    if (c.mode === 'rep') return '';
-    const me = mem.findIndex(m => m.u === uid); if (me < 0) return '이번 판은 구경해요.';
-    const d = ((me - k) % M + M) % M; return d === 0 ? '' : `내 차례까지 ${d}명 — 미리 생각해 둬요! 🤔`;
+  } else {
+    // 기다리는 친구: 지금 누구 차례 · 남은 시간 · 내 차례까지 · 순서 줄 (같은 카드 모양)
+    const me = mem.findIndex(m => m.u === uid), d = me < 0 ? -1 : ((me - k) % M + M) % M;
+    const chainEl = h('div', { class: 'w-chain' });
+    for (let i = 0; i < M; i++) { const x = (k + i) % M; chainEl.append(h('span', { class: 'w-p' + (i === 0 ? ' cur' : '') + (x === me ? ' me' : '') }, i === 0 ? '🗣️ ' : '', (mem[x] || {}).n || '')); }
+    el.append(h('div', { class: 'wait-card sy-wcard' }, h('div', { class: 'lock-who' }, `지금은 ${cur.n} 차례`), timeEl,
+      d === 1 ? h('div', { class: 'lock-sub next' }, `⚡ 다음은 나! ${tp.name} 하나 미리 생각해 둬요 🤔`) : h('div', { class: 'lock-sub' }, d < 0 ? '이번 판은 구경해요.' : c.mode === 'rep' ? '' : `내 차례까지 ${d}명`),
+      chainEl));
   }
+  el.append(h('div', { class: 'sy-listh' }, '우리 모둠이 댄 낱말 ', cnt), list);
   function paintList() {
     const ws = arr(T.ws); cnt.textContent = ws.length + '개';
     clear(list); ws.slice().reverse().forEach((w, rk) => { const i = ws.length - 1 - rk, st = wordState(T, i); list.append(h('span', { class: 'sy-w ' + st }, w.v, h('i', {}, st === 'q' ? '❓' : st === 'no' ? '❌' : ''))); });
