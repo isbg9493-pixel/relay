@@ -4,7 +4,7 @@ import { connect, findCode, configFromCode, saveCode, isDemo } from './fb.js';
 import * as DEMO from './demo.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, mmss, unlockAudio } from './util.js';
 import { SUBJECTS, listUnits, build, mySets, saveMySets, parseLines, toLines } from './bank.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, RUNG } from './score.js';
 import * as MKL from './mkl.js';
 
 const app = $('#app');
@@ -226,6 +226,10 @@ function lobbyScreen() {
       toggle('🔤 글 답에 초성 힌트', c.hint, v => set('hint', v)),
       toggle('🖼 수학 그림 힌트 보이기', c.pic, v => set('pic', v)),
       toggle('🧐 자가 채점 모드', c.sg, v => set('sg', v), '다 푼 뒤 모둠이 스스로 O·X 채점 → 실제와 같으면 가점, 다르면 감점. 경기 중에는 정답 여부를 보여 주지 않아요(사다리 = 푼 문제).'),
+      toggle('🔥 피버타임', c.fv && !c.sg, v => set('fv', v), c.sg ? '자가 채점 모드에서는 쓸 수 없어요(정답 여부가 드러나서).' : `한 모둠이 ${c.fvN}·${c.fvN * 2}·${c.fvN * 3}…개 연속으로 맞힐 때마다 다른 모둠 모두 사다리 한 칸 ↓ (한 칸 −${c.fvPt}점)`),
+      feverOn(c) ? h('div', { class: 'score-rule' },
+        stepper('피버 연속 정답', c.fvN, 3, 10, v => set('fvN', v)),
+        stepper('한 칸 내려갈 때 감점', c.fvPt, 0, 20, v => set('fvPt', v))) : null,
       h('div', { class: 'score-rule' },
         stepper('정답 1개', c.pt, 1, 50, v => set('pt', v)),
         stepper('1등 시간 가점', c.tb, 0, 100, v => set('tb', v), 5),
@@ -317,26 +321,49 @@ function playScreen() {
   app.append(head, board2d, strip, cd);
   const last = {};        // 팀별 직전 상태(소리·방향)
   let ended = false, lastCount = null;
+  const fever = h('div', { class: 'fever' }); app.append(fever);
+  let fevSeen = null, fevTimer = 0;
+  // 🔥 새 피버가 터졌는지 (처음 그릴 때는 이미 지난 것 → 소리 없이 기억만)
+  function feverCheck(rows) {
+    const made = rows.map(x => x.fv.made);
+    if (!fevSeen) { fevSeen = made; return; }
+    rows.forEach((x, i) => {
+      if (made[i] <= (fevSeen[i] || 0)) return;
+      const n = rows.length, k = (x.fv.fev[x.fv.fev.length - 1] || {}).n || 5;
+      fever.style.setProperty('--c', teamColor(i, n));
+      clear(fever); fever.append(h('div', { class: 'fv-in' }, h('div', { class: 'fv-t' }, '🔥 피버타임! 🔥'),
+        h('div', { class: 'fv-s' }, h('b', {}, x.name), ` ${k}연속 정답!`), h('div', { class: 'fv-d' }, '다른 모둠 모두 사다리 한 칸 ⬇')));
+      fever.className = 'fever on'; sfx.fanfare(); confetti();
+      clearTimeout(fevTimer); fevTimer = setTimeout(() => { fever.className = 'fever'; }, 2600);
+    });
+    fevSeen = made;
+  }
 
   function rowsNow() {
     const r = H.room, c = cfgOf(r), T = teamsOf(r.run), N = arr(r.qs).length, teams = arr(r.teams), fo = finishOrder(r.run), now = api.now();
+    const FV = feverAll(r.run, c);
     return T.map((t, i) => {
       const s = stats(t, N), mem = arr(t.mem), runner = mem[t.turn % Math.max(1, mem.length)] || { n: '?' };
       const left = Math.max(0, (t.ta + c.sec * 1000 - now) / 1000), wait = now < t.ta;
-      const hv = c.sg ? s.done / Math.max(1, N) : s.acc;
-      const L = last[i] || (last[i] = { done: 0, ok: 0, turn: t.turn, ta: t.ta, h: 0 });
+      const fv = FV[i] || { streak: 0, made: 0, drop: 0 };
+      const hv = c.sg ? s.done / Math.max(1, N) : Math.max(0, s.acc - fv.drop * RUNG);
+      const L = last[i] || (last[i] = { done: 0, ok: 0, turn: t.turn, ta: t.ta, h: 0, drop: fv.drop });
       let dir = 0;
-      if (s.done > L.done) { const right = s.ok > L.ok; dir = c.sg ? 1 : right ? 1 : -1; if (!c.sg) (right ? sfx.climb : sfx.slip)(); }
+      if (fv.drop > L.drop) dir = -1;   // 다른 모둠 피버로 한 칸 쭉
+      L.drop = fv.drop;
+      if (s.done > L.done) { const right = s.ok > L.ok; dir = dir < 0 ? -1 : c.sg ? 1 : right ? 1 : -1; if (!c.sg) (right ? sfx.climb : sfx.slip)(); }
       if (t.turn !== L.turn && !t.done) sfx.whistle();
       L.done = s.done; L.ok = s.ok; L.turn = t.turn; L.ta = t.ta;
       const fr = fo.indexOf(i) + 1;
       if (fr && !L.fin) { L.fin = 1; sfx.done(); if (fr === 1) confetti(); }
-      return { t, i, s, name: (teams[i] && teams[i].n) || (i + 1) + '모둠', runner, left, wait, h: hv, dir, fr, gd: !!t.gd, N };
+      return { t, i, s, name: (teams[i] && teams[i].n) || (i + 1) + '모둠', runner, left, wait, h: hv, dir, fr, gd: !!t.gd, N, fv };
     });
   }
   function draw() {
     const r = H.room; if (!r || !r.run) return;
-    const c = cfgOf(r), rows = rowsNow(), n = rows.length, now = api.now();
+    const c = cfgOf(r), rows = rowsNow(), n = rows.length, now = api.now(), fvOn = feverOn(c);
+    if (fvOn) feverCheck(rows);
+    const fvTag = x => !fvOn ? '' : (x.fv.drop ? ` <s>⬇${x.fv.drop}</s>` : '') + (x.fv.streak >= 2 && !x.fr ? ` <u>🔥${x.fv.streak}</u>` : '');
     clock.textContent = mmss((now - r.run.at) / 1000);
     // 3·2·1
     const toGo = (r.run.at - now) / 1000;
@@ -348,12 +375,12 @@ function playScreen() {
     const title = c.sg ? '푼 문제' : '정답률';
     if (S) {
       S.race(rows.map(x => ({ name: x.name, h: x.h, done: x.fr, dir: x.dir, html:
-        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : '🏃 ' + esc(x.runner.n)}</em><i>${c.sg ? x.s.done + '/' + x.N : Math.round(x.s.acc * 100) + '%'}</i><b>${esc(x.name)}</b>` })), { title });
+        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : '🏃 ' + esc(x.runner.n)}</em><i>${c.sg ? x.s.done + '/' + x.N : Math.round(x.h * 100) + '%'}${fvTag(x)}</i><b>${esc(x.name)}</b>` })), { title });
       board2d.hidden = true;
     } else {
       board2d.hidden = false; clear(board2d);
       rows.forEach(x => board2d.append(h('div', { class: 'bar2d', style: { '--c': teamColor(x.i, n) } },
-        h('div', { class: 'bar-pct' }, c.sg ? `${x.s.done}/${x.N}` : Math.round(x.s.acc * 100) + '%'),
+        h('div', { class: 'bar-pct', html: (c.sg ? `${x.s.done}/${x.N}` : Math.round(x.h * 100) + '%') + fvTag(x) }),
         h('div', { class: 'bar-col' }, h('div', { class: 'bar-fill', style: { height: Math.round(x.h * 100) + '%' } }, h('span', { class: 'bar-ch' }, x.fr ? '🏆' : x.dir < 0 ? '😵' : '🧗'))),
         h('div', { class: 'bar-name' }, x.name))));
     }
@@ -363,7 +390,9 @@ function playScreen() {
       const pct = Math.max(0, Math.min(1, x.left / c.sec));
       const state = x.fr ? (c.sg && !x.gd ? '🧐 채점 중' : `${x.fr}등 완주` + (c.sg ? ' · 채점 끝' : '')) : x.wait ? '🔔 바통 터치!' : `${Math.ceil(x.left)}초`;
       strip.append(h('div', { class: 'scard' + (x.fr ? ' fin' : '') + (x.wait && !x.fr ? ' pass' : ''), style: { '--c': teamColor(x.i, n) } },
-        h('div', { class: 'sc-top' }, h('b', {}, x.name), h('span', { class: 'sc-prog' }, `${x.s.done}/${x.N}`), !c.sg ? h('span', { class: 'sc-acc' }, Math.round(x.s.acc * 100) + '%') : null),
+        h('div', { class: 'sc-top' }, h('b', {}, x.name), h('span', { class: 'sc-prog' }, `${x.s.done}/${x.N}`), !c.sg ? h('span', { class: 'sc-acc' }, Math.round(x.s.acc * 100) + '%') : null,
+          fvOn && x.fv.streak >= 2 && !x.fr ? h('span', { class: 'sc-fire' + (x.fv.streak % c.fvN === c.fvN - 1 ? ' hot' : '') }, '🔥' + x.fv.streak) : null,
+          fvOn && x.fv.drop ? h('span', { class: 'sc-drop' }, '⬇' + x.fv.drop) : null),
         h('div', { class: 'sc-run' }, x.fr ? '' : '🏃 ' + x.runner.n),
         h('div', { class: 'sc-time' }, h('div', { class: 'sc-bar', style: { width: (x.fr || x.wait ? 0 : pct * 100) + '%' } }), h('span', {}, state)),
         !x.fr ? h('button', { class: 'sc-skip', title: '다음 주자로', onclick: () => advance(x.i, true) }, '⏭') : null));
@@ -420,17 +449,18 @@ function resultScreen() {
   sfx.fanfare(); confetti();
   const head = header('🏆 결과', r.label || '', H.code);
   const tbl = h('table', { class: 'res' },
-    h('thead', {}, h('tr', {}, h('th', {}, '순위'), h('th', {}, '모둠'), h('th', {}, '정답'), h('th', {}, '시간 가점'), c.sg ? h('th', {}, '자가 채점') : null, h('th', {}, '합계'))),
+    h('thead', {}, h('tr', {}, h('th', {}, '순위'), h('th', {}, '모둠'), h('th', {}, '정답'), h('th', {}, '시간 가점'), c.sg ? h('th', {}, '자가 채점') : null, feverOn(c) ? h('th', {}, '🔥 피버') : null, h('th', {}, '합계'))),
     h('tbody', {}, rows.map(x => h('tr', { style: { '--c': teamColor(x.t, n) } },
       h('td', { class: 'rk' }, x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : x.rank + '등'),
       h('td', {}, h('b', { class: 'tchip' }, x.name), h('button', { class: 'link', onclick: () => review(x.t) }, '답 보기')),
       h('td', {}, `${x.ok}/${x.N} × ${c.pt} = `, h('b', {}, x.base)),
       h('td', {}, x.fr ? `${x.fr}번째 완주 ` : '못 끝냄 ', h('b', {}, '+' + x.bonus)),
       c.sg ? h('td', {}, `맞음 ${x.m} · 틀림 ${x.w} `, h('b', { class: x.self < 0 ? 'neg' : '' }, (x.self >= 0 ? '+' : '') + x.self)) : null,
+      feverOn(c) ? h('td', {}, `🔥 ${x.fvMade}번 · ⬇ ${x.fvDrop}칸 `, h('b', { class: x.fvLoss ? 'neg' : '' }, x.fvLoss ? '−' + x.fvLoss : '0')) : null,
       h('td', { class: 'tot' }, x.total)))));
   const mklBtn = r.cls ? h('button', { class: 'btn gold', onclick: mklOpen }, r.mklSent ? '💰 MKL 보냄' : '💰 MKL 주기') : null;
   app.append(head, h('div', { class: 'result' }, h('div', { class: 'panel' }, tbl,
-    h('p', { class: 'hint' }, `정답 1개 ${c.pt}점 · 먼저 다 푼 순서로 시간 가점(1등 ${c.tb})` + (c.sg ? ` · 자가 채점 판단이 맞으면 +${c.sOk}, 틀리면 −${c.sBad}` : '')),
+    h('p', { class: 'hint' }, `정답 1개 ${c.pt}점 · 먼저 다 푼 순서로 시간 가점(1등 ${c.tb})` + (c.sg ? ` · 자가 채점 판단이 맞으면 +${c.sOk}, 틀리면 −${c.sBad}` : '') + (feverOn(c) ? ` · 🔥 다른 모둠 ${c.fvN}연속 정답마다 한 칸 −${c.fvPt}` : '')),
     h('div', { class: 'row c' }, mklBtn,
       h('button', { class: 'btn pri', onclick: again }, '🔁 같은 모둠·새 문제로 한 판 더'),
       h('button', { class: 'btn', onclick: async () => { if (await ask('처음 화면으로 갈까요? (방이 닫혀요)')) { await api.remove(roomPath()); store('rl_host_room', null); } } }, '🏠 처음으로')))));

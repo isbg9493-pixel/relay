@@ -4,7 +4,7 @@
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
 import { check, isNumeric } from './check.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, streakOf } from './score.js';
 
 const app = $('#app');
 const ME = { api: null, code: '', room: null, sig: '', tick: null, view: null, frac: null };
@@ -29,19 +29,61 @@ const pretty = el => { try { ME.frac && ME.frac(el); } catch (e) { } return el; 
 /* ================= 시작 ================= */
 async function boot() {
   addEventListener('pointerdown', unlockAudio, { once: true });
-  if (!findCode()) { msg('🔌', '연결 정보가 없어요', '선생님 화면의 QR을 찍어서 들어와요.'); return; }
-  try { ME.api = await connect(); } catch (e) { console.error(e); msg('😢', '연결하지 못했어요', '인터넷을 확인하고 새로 고침해 주세요.'); return; }
+  if (!findCode()) { codeScreen(null, true); return; }
+  try { ME.api = await connect(); } catch (e) { console.error(e); codeScreen('연결하지 못했어요. 인터넷을 확인하고 새로 고침해 주세요.', true); return; }
   ME.api.onConn(on => { if (on) markOn(); });
   const qr = new URLSearchParams(location.search).get('r') || store('rl_room') || '';
   if (/^\d{4}$/.test(qr)) enter(qr); else codeScreen();
 }
 function msg(e, t, s, extra) { clear(app); app.append(h('div', { class: 'msg' }, h('div', { class: 'm-e' }, e), h('h2', {}, t), s ? h('p', {}, s) : null, extra || null)); }
-function codeScreen(err) {
+/* ================= 첫 화면(인트로) =================
+   학생: 방 번호 4칸 → 들어가기 · 선생님: 아래 줄에서 게임 열기·체험·연결 안내
+   noFb = 이 기기에 Firebase 연결 정보가 없음 → 방 번호 칸 대신 'QR로 들어와요' 안내 */
+function codeScreen(err, noFb) {
   stopWatch();
-  const inp = h('input', { class: 'inp big', inputmode: 'numeric', maxlength: 4, placeholder: '방 번호 4자리' });
+  const q = new URLSearchParams(location.search), fb = q.get('fb');
+  const keep = u => fb ? u + (u.includes('?') ? '&' : '?') + 'fb=' + encodeURIComponent(fb) : u;
+  const inp = h('input', { class: 'pin-inp', inputmode: 'numeric', pattern: '[0-9]*', maxlength: 4, autocomplete: 'off', 'aria-label': '방 번호 4자리' });
+  const cells = range(4).map(() => h('span', { class: 'pin-c' }));
+  const pin = h('label', { class: 'pin' }, cells, inp);
+  const goBtn = h('button', { class: 'btn pri big wide go', disabled: true, onclick: () => go() }, '🏃 들어가기');
+  const paint = () => {
+    const v = inp.value.replace(/\D/g, '').slice(0, 4); if (inp.value !== v) inp.value = v;
+    cells.forEach((c, i) => { c.textContent = v[i] || ''; c.classList.toggle('on', i === v.length || (v.length === 4 && i === 3)); c.classList.toggle('fill', !!v[i]); });
+    goBtn.disabled = v.length !== 4;
+  };
   const go = () => { const c = inp.value.trim(); if (!/^\d{4}$/.test(c)) return toast('방 번호 4자리를 넣어요'); enter(c); };
+  inp.addEventListener('input', () => { paint(); if (inp.value.length === 4) inp.blur(); });
+  inp.addEventListener('focus', paint); inp.addEventListener('blur', () => cells.forEach(c => c.classList.remove('on')));
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  clear(app); app.append(h('div', { class: 'join' }, h('h1', { class: 'logo' }, '🪜 수학 이어달리기'), err ? h('p', { class: 'warn' }, err) : null, h('div', { class: 'panel' }, inp, h('button', { class: 'btn pri big wide', onclick: go }, '들어가기'))));
+  paint();
+
+  // 사다리 그림: 세 모둠 꼬마가 각자 사다리를 오른다 (그림만, 누르는 곳 아님)
+  const lad = (x, col, y, d) => `<g transform="translate(${x} 0)"><rect x="-26" y="34" width="8" height="196" rx="4" fill="#8a5a2b"/><rect x="18" y="34" width="8" height="196" rx="4" fill="#8a5a2b"/>${range(9).map(k => `<rect x="-20" y="${52 + k * 20}" width="40" height="6" rx="3" fill="${k % 5 === 4 ? '#fff' : '#c98a4b'}"/>`).join('')}<g transform="translate(0 18)"><path d="M-10 0a10 10 0 0 1 20 0v6h-20z" fill="#ffd23f" stroke="#26233a" stroke-width="3"/><circle cy="9" r="3" fill="#26233a"/></g><g class="kid" style="--y:${y}px;animation-delay:${d}s"><rect x="-17" y="-4" width="34" height="34" rx="15" fill="${col}" stroke="#26233a" stroke-width="3"/><circle cx="-6" cy="8" r="3" fill="#26233a"/><circle cx="6" cy="8" r="3" fill="#26233a"/><path d="M-5 16q5 5 10 0" stroke="#26233a" stroke-width="2.6" fill="none" stroke-linecap="round"/><rect x="-25" y="2" width="10" height="7" rx="3.5" fill="${col}" stroke="#26233a" stroke-width="2.4" class="arm"/><rect x="15" y="10" width="10" height="7" rx="3.5" fill="${col}" stroke="#26233a" stroke-width="2.4" class="arm b"/></g></g>`;
+  const art = h('div', { class: 'i-art', 'aria-hidden': 'true', html:
+    `<svg viewBox="0 0 360 250"><path d="M0 230q90-26 180 0t180 0v20H0z" fill="#7fd46a"/><path d="M20 26q160 26 320 0" stroke="#26233a" stroke-width="2" fill="none"/>${['#ff6a4d', '#ffd23f', '#36d99a', '#3d8bff', '#ff6a4d', '#ffd23f', '#36d99a'].map((c, i) => `<path d="M${36 + i * 44} ${29 + Math.sin(i / 6 * Math.PI) * 10}l9 18 9-18z" fill="${c}"/>`).join('')}${lad(90, '#ff8a9e', 150, 0)}${lad(180, '#ffd23f', 110, .6)}${lad(270, '#5fe0c0', 170, 1.2)}</svg>` });
+
+  const studentBox = noFb
+    ? h('div', { class: 'i-card nofb' }, h('div', { class: 'i-qr' }, '📷'), h('div', {}, h('b', {}, '선생님 화면의 QR을 찍어서 들어와요'), h('p', {}, '방 번호는 QR로 한 번 들어온 기기에서 쓸 수 있어요.')))
+    : h('div', { class: 'i-card' }, h('div', { class: 'i-lb' }, '방 번호'), pin, goBtn);
+
+  clear(app);
+  app.append(h('div', { class: 'intro' },
+    h('div', { class: 'i-hero' }, art,
+      h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🪜'), '수학 이어달리기'),
+      h('p', { class: 'i-sub' }, '모둠 주자가 차례로 풀고 바통을 넘겨요. 맞힐수록 사다리 위로!')),
+    err ? h('p', { class: 'i-err' }, err) : null,
+    studentBox,
+    h('ol', { class: 'i-steps' },
+      h('li', {}, h('i', {}, '1'), h('b', {}, '방 번호'), h('span', {}, '선생님 TV의 4자리')),
+      h('li', {}, h('i', {}, '2'), h('b', {}, '모둠 고르기'), h('span', {}, '내 이름 · 우리 모둠')),
+      h('li', {}, h('i', {}, '3'), h('b', {}, '내 차례!'), h('span', {}, '정해진 초 동안 최대한')),
+      h('li', { class: 'fv' }, h('i', {}, '🔥'), h('b', {}, '피버타임'), h('span', {}, '5연속 정답이면 다른 모둠 한 칸 ⬇'))),
+    h('div', { class: 'i-teacher' }, h('span', {}, '🧑‍🏫 선생님'),
+      h('a', { class: 'btn small', href: keep('host.html') }, '🖥️ 게임 열기'),
+      h('a', { class: 'btn small', href: 'host.html?demo=1' }, '🤖 혼자 체험'),
+      h('a', { class: 'btn small ghost', href: keep('setup.html') }, '🔧 연결 안내'))));
+  if (!noFb && !matchMedia('(pointer:coarse)').matches) setTimeout(() => inp.focus(), 60);
 }
 let unsub = null;
 function stopWatch() { if (unsub) { unsub(); unsub = null; } if (ME.tick) { clearInterval(ME.tick); ME.tick = null; } }
@@ -72,6 +114,7 @@ function render() {
   if (!r) { stopWatch(); store('rl_room', null); msg('👋', '방이 닫혔어요', '수고했어요!', h('button', { class: 'btn', onclick: () => codeScreen() }, '다른 방 들어가기')); ME.view = null; return; }
   const c = cfgOf(r), t = myTeam(r), uid = ME.api.uid;
   if (arr(r.qs).some(q => q.k === 'm')) engineLook();
+  feverWatch(r, c, t);
   let sig, make;
   if (r.status === 'lobby') {
     if (t < 0) { sig = 'join|' + c.mode + '|' + JSON.stringify([r.cls ? Object.keys(r.cls).length : 0, arr(r.teams).map(x => x.n), r.seats || {}, Object.values(r.players || {}).map(p => p.hs || '')]); make = joinView; }
@@ -96,6 +139,17 @@ function render() {
   clear(app); ME.view = make(r, t) || null;
   if (ME.view && ME.view.el) app.append(ME.view.el);
   if (ME.view && ME.view.after) ME.view.after();
+}
+/* 🔥 다른 모둠 피버로 우리 사다리가 내려가면 알려 준다 (우리 모둠 피버는 내 화면이 따로 축하) */
+function feverWatch(r, c, t) {
+  if (r.status !== 'play' || !feverOn(c) || !r.run) { ME.fev = null; return; }
+  const made = feverAll(r.run, c).map(x => x.made), key = r.run.at;
+  if (!ME.fev || ME.fev.key !== key) { ME.fev = { key, made }; return; }
+  const names = arr(r.teams);
+  made.forEach((m, i) => {
+    if (m > (ME.fev.made[i] || 0) && i !== t) { toast(`🔥 ${(names[i] || {}).n || (i + 1) + '모둠'} 피버! 우리 사다리 한 칸 ⬇`, 2600); sfx.slip(); }
+  });
+  ME.fev.made = made;
 }
 const msgEl = (e, t, s) => h('div', { class: 'msg' }, h('div', { class: 'm-e' }, e), h('h2', {}, t), s ? h('p', {}, s) : null);
 function teamHead(r, t, extra) {
@@ -202,7 +256,8 @@ function runView(r, t) {
     if (!T) return;
     const N = arr(room.qs).length, mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
     who.textContent = c.mode === 'rep' ? `🏃 지금 주자: ${runner.n || ''}` : '🏃 내 차례! 최대한 많이 풀어요';
-    prog.textContent = `${T.pos}/${N}`;
+    const sk = feverOn(c) ? streakOf(T, c.fvN).streak : 0;
+    prog.textContent = `${T.pos}/${N}` + (sk >= 2 ? ` 🔥${sk}` : '');
     if (T.pos === pos) return;
     pos = T.pos; busy = false;
     const q = arr(room.qs)[arr(T.ord)[pos]]; if (!q) return;
@@ -244,17 +299,24 @@ function runView(r, t) {
     if (v === '' && kind !== 'choice' && !(await ask('이 문제를 패스할까요? (틀린 것으로 쳐요)', '패스', '계속 풀기'))) return;
     busy = true;
     const myPos = pos, q = arr(ME.room.qs)[arr(T.ord)[myPos]], ok = check(q, v), N = arr(ME.room.qs).length, sec = c.sec;
+    let after = null;
     const res = await api.tx(P('run/T/' + t), cur => {
+      after = null;
       if (!cur) return cur;
       if (cur.done || cur.pos !== myPos) return;
       if (c.mode === 'each') { const m = arr(cur.mem)[cur.turn]; if (!m || m.u !== uid) return; }
       const tn = api.now(); if (tn < cur.ta || tn > cur.ta + sec * 1000 + 1500) return;
       cur.a = cur.a || {}; cur.a[myPos] = { v: v.slice(0, 40), ok, m: cur.turn, t: tn };
       cur.pos = myPos + 1; if (cur.pos >= N) cur.done = tn;
+      after = cur;
       return cur;
     }).catch(() => ({ committed: false }));
     if (!res.committed) { busy = false; return; }
-    if (!c.sg) { flash.className = 'flash on ' + (ok ? 'ok' : 'no'); flash.innerHTML = ok ? '⭕' : '❌<small>정답: ' + esc(q.a) + '</small>'; (ok ? sfx.ok : sfx.no)(); setTimeout(() => { flash.className = 'flash'; }, ok ? 450 : 1100); }
+    const sk = ok && after && feverOn(c) ? streakOf(after, c.fvN).streak : 0;
+    if (sk && sk % c.fvN === 0) {   // 🔥 피버!
+      flash.className = 'flash on fv'; flash.innerHTML = `🔥<b>${sk}연속 정답!</b><small>다른 모둠 모두 사다리 한 칸 ⬇</small>`;
+      sfx.fanfare(); confetti(); setTimeout(() => { flash.className = 'flash'; }, 1600);
+    } else if (!c.sg) { flash.className = 'flash on ' + (ok ? 'ok' : 'no'); flash.innerHTML = ok ? (sk >= 2 ? `⭕<small>🔥 ${sk}연속!</small>` : '⭕') : '❌<small>정답: ' + esc(q.a) + '</small>'; (ok ? sfx.ok : sfx.no)(); setTimeout(() => { flash.className = 'flash'; }, ok ? 450 : 1100); }
     else sfx.climb();
   }
   function tick() {
@@ -337,6 +399,7 @@ function endView(r, t) {
       h('div', {}, `정답 ${me.ok}/${me.N} × ${c.pt}`, h('b', {}, me.base)),
       h('div', {}, me.fr ? `${me.fr}번째 완주 시간 가점` : '시간 가점', h('b', {}, '+' + me.bonus)),
       c.sg ? h('div', {}, `자가 채점 (맞음 ${me.m} · 틀림 ${me.w})`, h('b', {}, (me.self >= 0 ? '+' : '') + me.self)) : null,
+      feverOn(c) ? h('div', {}, `🔥 피버 (우리가 ${me.fvMade}번 · 맞은 ⬇${me.fvDrop}칸)`, h('b', {}, me.fvLoss ? '−' + me.fvLoss : '0')) : null,
       h('div', { class: 'tot' }, '합계', h('b', {}, me.total))),
     h('div', { class: 'panel' }, h('h3', {}, '📋 우리 모둠 답 돌아보기'), h('ol', { class: 'rev' }, arr(T.ord).map((qi, k) => {
       const a = A[k], q = qs[qi];

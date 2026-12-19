@@ -2,13 +2,13 @@
 :root {
   --ink: #26233a; --paper: #fff; --bg: #e9f5ff; --sub: #6b6880; --line: #e2dccd;
   --sun: #ffd23f; --mint: #36d99a; --coral: #ff6a4d; --sky: #3d8bff; --ok: #1fb86a; --no: #f0435a;
-  --display: 'Jua', 'Pretendard Variable', Pretendard, sans-serif;
+  --display: Jua, Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;   /* MKL WORLD 공통 글꼴: 제목 Jua · 본문 Pretendard */
   --r: 18px;
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; }
 body {
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; color: var(--ink);
+  font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; color: var(--ink);
   background: linear-gradient(#8fd0ff, #e9f5ff 40%, #fff6e0); min-height: 100vh; -webkit-tap-highlight-color: transparent; overflow-x: clip;
 }
 h1, h2, h3, h4 { margin: 0 0 10px; letter-spacing: -0.01em; font-family: var(--display); font-weight: 400; }

@@ -2,7 +2,10 @@
 //  정답 점수   = 맞힌 수 × cfg.pt
 //  시간 가점   = 문제를 다 푼 순서: 1등 cfg.tb, 2등 ⅔, 3등 ⅓ (반올림), 4등부터 0. 팀이 2개면 1등만, 3개면 1·2등만. 끝내지 못한 팀은 0
 //  자가 채점   = (cfg.sg 켰을 때) 우리 팀 O/X 판단이 실제와 같으면 +cfg.sOk, 다르면 −cfg.sBad (채점 안 한 문제는 0)
-export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4 };
+//  🔥 피버타임 = (cfg.fv 켰고 자가 채점이 아닐 때) 한 모둠이 연속 정답 5·10·15…개를 찍을 때마다 다른 모둠 모두 사다리 한 칸(10%) ↓,
+//               한 칸마다 −cfg.fvPt 점. 새로 저장하는 값 없이 답 기록(a)에서 그때그때 계산한다.
+export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, fv: true, fvN: 5, fvPt: 5 };
+export const RUNG = 0.1;   // 사다리 한 칸 = 높이의 10%
 
 const arr = v => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : []);
 export const teamsOf = run => arr(run && run.T);
@@ -12,6 +15,27 @@ export function stats(t, N) {
   const A = ansOf(t); let done = 0, ok = 0;
   for (const k in A) { done++; if (A[k] && A[k].ok) ok++; }
   return { done, ok, acc: done ? ok / done : 0, N, fin: !!(t && t.done) };
+}
+
+// 🔥 피버가 켜져 있나 (자가 채점 모드에서는 정답 여부가 새므로 끔)
+export const feverOn = cfg => !!(cfg && cfg.fv && !cfg.sg);
+// 이 모둠의 연속 정답 기록: { streak: 지금 연속, fev: [{pos, n(연속 수), at}] 피버가 터진 때 }
+export function streakOf(t, every) {
+  const A = ansOf(t), keys = Object.keys(A).map(Number).sort((a, b) => a - b), k = Math.max(2, every || 5);
+  let streak = 0; const fev = [];
+  for (const p of keys) {
+    const a = A[p];
+    if (a && a.ok) { streak++; if (streak % k === 0) fev.push({ pos: p, n: streak, at: a.t || 0 }); }
+    else streak = 0;
+  }
+  return { streak, fev };
+}
+// 모둠마다 받은 칸 수(다른 모둠 피버의 합)·일으킨 피버 수
+export function feverAll(run, cfg) {
+  const T = teamsOf(run), on = feverOn(cfg);
+  const S = T.map(t => on ? streakOf(t, cfg.fvN) : { streak: 0, fev: [] });
+  const made = S.map(s => s.fev.length), total = made.reduce((a, b) => a + b, 0);
+  return T.map((t, i) => ({ streak: S[i].streak, made: made[i], drop: total - made[i], fev: S[i].fev }));
 }
 
 export function finishOrder(run) {
@@ -26,14 +50,15 @@ export function timeBonus(rank, nTeams, tb) {   // rank 1부터
 // → [{ t, name, ok, done, N, base, bonus, fr(완주 순서), m(판단 맞음), w(판단 틀림), self, total, rank }]  (순위순)
 export function results(room) {
   const cfg = Object.assign({}, DEFAULT_CFG, room.cfg || {}), run = room.run || {}, T = teamsOf(run), N = (room.qs || []).length;
-  const fo = finishOrder(run), names = arr(room.teams);
+  const fo = finishOrder(run), names = arr(room.teams), FV = feverAll(run, cfg);
   const rows = T.map((t, i) => {
     const s = stats(t, N), fr = fo.indexOf(i) + 1;
     const base = s.ok * cfg.pt, bonus = fr ? timeBonus(fr, T.length, cfg.tb) : 0;
     let m = 0, w = 0;
     if (cfg.sg) { const G = t.g || {}, A = ansOf(t); for (const k in A) { if (G[k] == null) continue; if (!!G[k] === !!A[k].ok) m++; else w++; } }
     const self = cfg.sg ? m * cfg.sOk - w * cfg.sBad : 0;
-    return { t: i, name: (names[i] && names[i].n) || (i + 1) + '모둠', ok: s.ok, done: s.done, N, base, bonus, fr, m, w, self, total: base + bonus + self, acc: s.acc };
+    const fv = FV[i] || { made: 0, drop: 0 }, fvLoss = fv.drop * (cfg.fvPt || 0);
+    return { t: i, name: (names[i] && names[i].n) || (i + 1) + '모둠', ok: s.ok, done: s.done, N, base, bonus, fr, m, w, self, fvMade: fv.made, fvDrop: fv.drop, fvLoss, total: base + bonus + self - fvLoss, acc: s.acc };
   });
   const order = rows.slice().sort((a, b) => b.total - a.total || (a.fr || 99) - (b.fr || 99) || b.ok - a.ok);
   let r = 0, prev = null;
