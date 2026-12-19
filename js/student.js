@@ -1,0 +1,351 @@
+// 🪜 수학 이어달리기 — 학생(아이패드) 화면
+// 들어가기: 방 번호 → (각자 접속) 체크보드 명단에서 내 이름 고르기 / 이름 쓰고 모둠 고르기 · (모둠 대표) 모둠 기기 자리 잡기
+// 경기: 내 차례 = 문제 풀기(시간 안에 최대한 많이) · 아니면 잠김 → 다 풀면(자가 채점 모드) 우리 모둠 O·X 채점 → 결과
+import { connect, findCode } from './fb.js';
+import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
+import { check, isNumeric } from './check.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder } from './score.js';
+
+const app = $('#app');
+const ME = { api: null, code: '', room: null, sig: '', tick: null, view: null, frac: null };
+const arr = v => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : []);
+const cfgOf = r => Object.assign({}, DEFAULT_CFG, (r && r.cfg) || {});
+const P = (p = '') => 'rooms/' + ME.code + (p ? '/' + p : '');
+
+/* 수학 그림·분수 모양: 원리 원정대 엔진의 그림 CSS·세로 분수 (못 불러와도 글자로는 보인다) */
+async function engineLook() {
+  if (ME.frac !== null) return;
+  ME.frac = false;
+  for (const u of [new URL('../../wonri-engine/v1/', import.meta.url).href, 'https://isbg9493-pixel.github.io/wonri-engine/v1/']) {
+    try {
+      const m = await import(u + 'render/frac.js'); ME.frac = m.prettyFrac || false;
+      document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: u + 'render/q.css' }));
+      return;
+    } catch (e) { }
+  }
+}
+const pretty = el => { try { ME.frac && ME.frac(el); } catch (e) { } return el; };
+
+/* ================= 시작 ================= */
+async function boot() {
+  addEventListener('pointerdown', unlockAudio, { once: true });
+  if (!findCode()) { msg('🔌', '연결 정보가 없어요', '선생님 화면의 QR을 찍어서 들어와요.'); return; }
+  try { ME.api = await connect(); } catch (e) { console.error(e); msg('😢', '연결하지 못했어요', '인터넷을 확인하고 새로 고침해 주세요.'); return; }
+  ME.api.onConn(on => { if (on) markOn(); });
+  const qr = new URLSearchParams(location.search).get('r') || store('rl_room') || '';
+  if (/^\d{4}$/.test(qr)) enter(qr); else codeScreen();
+}
+function msg(e, t, s, extra) { clear(app); app.append(h('div', { class: 'msg' }, h('div', { class: 'm-e' }, e), h('h2', {}, t), s ? h('p', {}, s) : null, extra || null)); }
+function codeScreen(err) {
+  stopWatch();
+  const inp = h('input', { class: 'inp big', inputmode: 'numeric', maxlength: 4, placeholder: '방 번호 4자리' });
+  const go = () => { const c = inp.value.trim(); if (!/^\d{4}$/.test(c)) return toast('방 번호 4자리를 넣어요'); enter(c); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  clear(app); app.append(h('div', { class: 'join' }, h('h1', { class: 'logo' }, '🪜 수학 이어달리기'), err ? h('p', { class: 'warn' }, err) : null, h('div', { class: 'panel' }, inp, h('button', { class: 'btn pri big wide', onclick: go }, '들어가기'))));
+}
+let unsub = null;
+function stopWatch() { if (unsub) { unsub(); unsub = null; } if (ME.tick) { clearInterval(ME.tick); ME.tick = null; } }
+async function enter(code) {
+  stopWatch();
+  const r = await ME.api.get('rooms/' + code).catch(() => null);
+  if (!r) { store('rl_room', null); return codeScreen('그런 방이 없어요. 번호를 확인해요.'); }
+  ME.code = code; store('rl_room', code); ME.sig = '';
+  unsub = ME.api.on(P(), room => { ME.room = room; render(); });
+  ME.tick = setInterval(() => ME.view && ME.view.tick && ME.view.tick(), 200);
+}
+function markOn() {
+  const r = ME.room, uid = ME.api && ME.api.uid; if (!r || !uid) return;
+  if (r.players && r.players[uid]) { ME.api.update(P('players/' + uid), { on: true }).catch(() => { }); ME.api.onDisconnectSet(P('players/' + uid + '/on'), false); }
+  Object.entries(r.seats || {}).forEach(([t, s]) => { if (s && s.uid === uid) { ME.api.update(P('seats/' + t), { on: true }).catch(() => { }); ME.api.onDisconnectSet(P('seats/' + t + '/on'), false); } });
+}
+
+/* 지금 나는 몇 번 모둠? (각자 접속: players, 모둠 대표: seats) */
+function myTeam(r) {
+  const c = cfgOf(r), uid = ME.api.uid;
+  if (c.mode === 'rep') { const k = Object.entries(r.seats || {}).find(([, s]) => s && s.uid === uid); return k ? +k[0] : -1; }
+  const p = (r.players || {})[uid]; return p && p.t != null && p.t >= 0 && p.t < arr(r.teams).length ? p.t : -1;
+}
+
+/* ================= 화면 고르기 ================= */
+function render() {
+  const r = ME.room;
+  if (!r) { stopWatch(); store('rl_room', null); msg('👋', '방이 닫혔어요', '수고했어요!', h('button', { class: 'btn', onclick: () => codeScreen() }, '다른 방 들어가기')); ME.view = null; return; }
+  const c = cfgOf(r), t = myTeam(r), uid = ME.api.uid;
+  if (arr(r.qs).some(q => q.k === 'm')) engineLook();
+  let sig, make;
+  if (r.status === 'lobby') {
+    if (t < 0) { sig = 'join|' + c.mode + '|' + JSON.stringify([r.cls ? Object.keys(r.cls).length : 0, arr(r.teams).map(x => x.n), r.seats || {}, Object.values(r.players || {}).map(p => p.hs || '')]); make = joinView; }
+    else { const p = (r.players || {})[uid]; sig = 'wait|' + t + '|' + c.mode + '|' + JSON.stringify([arr(r.teams)[t], (r.seats || {})[t], c.mode === 'each' ? Object.values(r.players || {}).filter(x => x.t === t).map(x => x.n + (x.on === false ? 0 : 1)) : 0, p && p.n]); make = waitView; }
+  } else if (r.status === 'play') {
+    const T = teamsOf(r.run)[t];
+    if (!T) { sig = 'spect'; make = () => ({ el: msgEl('👀', '이번 판은 구경해요', '다음 판에 함께 달려요!') }); }
+    else if (T.done) {
+      if (c.sg && !T.gd) { sig = 'grade|' + t + '|' + JSON.stringify(T.g || {}); make = gradeView; }
+      else { sig = 'fin|' + t + '|' + T.gd + '|' + finishOrder(r.run).join(','); make = finView; }
+    } else {
+      const mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
+      const mine = c.mode === 'rep' || runner.u === uid;
+      sig = (mine ? 'run|' : 'lock|') + t + '|' + T.turn + '|' + T.ta + (mine ? '|' + T.pos : '|' + (T.a ? Object.keys(T.a).length : 0));
+      make = mine ? runView : lockView;
+    }
+  } else { sig = 'end|' + t; make = endView; }
+  if (sig === ME.sig) { ME.view && ME.view.update && ME.view.update(r); return; }
+  const prevKind = ME.sig.split('|')[0], keep = prevKind === 'run' && sig.startsWith('run|') && ME.view && ME.view.sameTurn && ME.view.sameTurn(sig);
+  ME.sig = sig;
+  if (keep) { ME.view.next(r); return; }   // 같은 차례의 다음 문제 → 화면(키보드)은 그대로 두고 문제만 바꾼다
+  clear(app); ME.view = make(r, t) || null;
+  if (ME.view && ME.view.el) app.append(ME.view.el);
+  if (ME.view && ME.view.after) ME.view.after();
+}
+const msgEl = (e, t, s) => h('div', { class: 'msg' }, h('div', { class: 'm-e' }, e), h('h2', {}, t), s ? h('p', {}, s) : null);
+function teamHead(r, t, extra) {
+  const n = arr(r.teams).length, name = (arr(r.teams)[t] || {}).n || '';
+  return h('div', { class: 'thead', style: { '--c': teamColor(t, n) } }, h('b', {}, name), extra || null, h('span', { class: 'code-pill' }, '방 ' + ME.code));
+}
+
+/* ================= 들어가기 ================= */
+function joinView(r) {
+  const c = cfgOf(r), teams = arr(r.teams), n = teams.length, uid = ME.api.uid, api = ME.api;
+  const el = h('div', { class: 'join' }, h('h1', { class: 'logo' }, '🪜 수학 이어달리기'));
+  if (c.mode === 'rep') {
+    el.append(h('p', { class: 'lead' }, '📱 이 아이패드는 우리 모둠 대표 기기예요. 모둠을 골라요.'),
+      h('div', { class: 'team-grid' }, teams.map((t, i) => {
+        const s = (r.seats || {})[i], taken = s && s.uid !== uid && s.on !== false;
+        return h('button', { class: 'tbtn', disabled: taken, style: { '--c': teamColor(i, n) }, onclick: async () => {
+          const res = await api.tx(P('seats/' + i), cur => { if (cur && cur.uid !== uid && cur.on !== false) return; return Object.assign({}, cur || {}, { uid, on: true, at: api.now() }); });
+          if (!res.committed) return toast('다른 기기가 먼저 골랐어요');
+          api.onDisconnectSet(P('seats/' + i + '/on'), false);
+        } }, h('b', {}, t.n), taken ? h('small', {}, '다른 기기 사용 중') : h('small', {}, '여기!'));
+      })));
+    return { el };
+  }
+  if (r.cls) {
+    const used = {}; Object.entries(r.players || {}).forEach(([u, p]) => { if (p.hs && u !== uid && p.on !== false) used[p.hs] = 1; });
+    el.append(h('p', { class: 'lead' }, '내 이름을 눌러요.'),
+      h('div', { class: 'cls-grid' }, teams.map((t, i) => h('div', { class: 'cls-team', style: { '--c': teamColor(i, n) } }, h('h3', {}, t.n),
+        Object.entries(r.cls).filter(([, m]) => m.t === i).sort((a, b) => a[1].o - b[1].o).map(([sid, m]) => h('button', { class: 'name-btn', disabled: !!used[sid], onclick: async () => {
+          if (!(await ask(`${m.n} 맞아요?`, '네, 저예요', '아니요'))) return;
+          await api.set(P('players/' + uid), { n: m.n, hs: sid, t: m.t, at: api.now(), on: true });
+          api.onDisconnectSet(P('players/' + uid + '/on'), false);
+        } }, m.n, used[sid] ? h('small', {}, ' 들어옴') : null))))));
+    return { el };
+  }
+  const p = (r.players || {})[uid];
+  const name = h('input', { class: 'inp big', maxlength: 8, placeholder: '내 이름', value: (p && p.n) || store('rl_name') || '' });
+  el.append(h('div', { class: 'panel' }, name, h('p', { class: 'lead' }, '우리 모둠을 눌러요.'),
+    h('div', { class: 'team-grid' }, teams.map((t, i) => h('button', { class: 'tbtn', style: { '--c': teamColor(i, n) }, onclick: async () => {
+      const nm = name.value.trim().slice(0, 8); if (!nm) return toast('이름을 먼저 써요');
+      store('rl_name', nm);
+      await api.set(P('players/' + uid), { n: nm, t: i, at: (p && p.at) || api.now(), on: true });
+      api.onDisconnectSet(P('players/' + uid + '/on'), false);
+    } }, h('b', {}, t.n))))));
+  return { el };
+}
+function waitView(r, t) {
+  const c = cfgOf(r), api = ME.api, uid = ME.api.uid, n = arr(r.teams).length;
+  const el = h('div', { class: 'wait' }, teamHead(r, t));
+  let mates;
+  if (c.mode === 'rep') {
+    const seat = (r.seats || {})[t] || {};
+    if (r.cls) mates = Object.values(r.cls).filter(m => m.t === t).sort((a, b) => a.o - b.o).map(m => m.n);
+    else mates = arr(seat.names).length ? arr(seat.names) : range(c.repN).map(k => (k + 1) + '번 주자');
+    el.append(msgEl('🙌', '우리 모둠 대표 기기 준비 끝!', '선생님이 시작하면 1번 주자부터 아이패드를 들고 풀어요.'));
+    el.append(h('div', { class: 'panel' }, h('h3', {}, '🏃 달리는 순서'), h('ol', { class: 'order' }, mates.map(m => h('li', {}, m))),
+      !r.cls ? h('button', { class: 'btn', onclick: () => editNames(arr(seat.names)) }, '✏️ 주자 이름·순서 쓰기') : null,
+      h('button', { class: 'link', onclick: async () => { await api.remove(P('seats/' + t)); } }, '다른 모둠 고르기')));
+    function editNames(cur) {
+      const ta = h('textarea', { class: 'inp', rows: 6, placeholder: '한 줄에 한 명씩, 달리는 순서대로\n민지\n서준\n하윤' }); ta.value = cur.join('\n');
+      const ov = h('div', { class: 'overlay mid' }, h('div', { class: 'dlg' }, h('h3', {}, '🏃 주자 이름 (순서대로)'), ta,
+        h('div', { class: 'row c' }, h('button', { class: 'btn', onclick: () => ov.remove() }, '취소'), h('button', { class: 'btn pri', onclick: async () => {
+          const names = ta.value.split(/\r?\n/).map(s => s.trim().slice(0, 8)).filter(Boolean).slice(0, 12);
+          await api.set(P('seats/' + t + '/names'), names.length ? names : null); ov.remove();
+        } }, '저장'))));
+      document.body.append(ov);
+    }
+  } else {
+    mates = Object.values(r.players || {}).filter(p => p.t === t).sort((a, b) => (a.at || 0) - (b.at || 0));
+    const me = (r.players || {})[uid];
+    el.append(msgEl('✅', `${me ? me.n : ''}, 준비 끝!`, '선생님이 시작하면 내 차례에 문제를 풀어요.'),
+      h('div', { class: 'panel' }, h('h3', {}, '👥 우리 모둠'), h('div', { class: 'mates' }, mates.map(m => h('span', { class: 'mate' + (m.on === false ? ' off' : '') }, m.n))),
+        h('button', { class: 'link', onclick: async () => { if (await ask('나가서 다시 고를까요?')) { ME.api.onDisconnectCancel(P('players/' + uid + '/on')); await api.remove(P('players/' + uid)); } } }, r.cls ? '이름 다시 고르기' : '모둠 바꾸기')));
+  }
+  el.append(rulesCard(r));
+  return { el };
+}
+function rulesCard(r) {
+  const c = cfgOf(r);
+  return h('div', { class: 'panel rules-card' }, h('h3', {}, '📜 오늘의 규칙'), h('ul', {},
+    h('li', {}, `한 사람이 ${c.sec}초 동안 문제를 풀고 다음 친구에게 바통을 넘겨요.`),
+    h('li', {}, c.mode === 'rep' ? '시간이 다 되면 "바통 터치!" — 아이패드를 다음 친구에게 넘겨요.' : '내 차례가 아니면 화면이 잠겨요. 친구를 응원해요!'),
+    h('li', {}, `모든 문제를 다 풀면 끝! 먼저 끝낸 모둠은 시간 가점 (1등 +${c.tb}).`),
+    c.sg ? h('li', {}, `🧐 다 풀면 우리 모둠이 스스로 O·X 채점! 실제와 맞으면 +${c.sOk}, 다르면 −${c.sBad}.`) : h('li', {}, '정답률이 오르면 우리 캐릭터가 사다리를 올라가요! 🪜')));
+}
+
+/* ================= 내 차례: 문제 풀기 ================= */
+function runView(r, t) {
+  const api = ME.api, uid = api.uid;
+  let room = r, T = teamsOf(r.run)[t], c = cfgOf(r);
+  const n = arr(r.teams).length;
+  const sigBase = s => s.split('|').slice(0, 4).join('|');   // run|팀|차례|ta
+  const turnSig = sigBase(ME.sig);
+  const timeEl = h('div', { class: 'tbar' }, h('div', { class: 'tfill' }), h('span', { class: 'tnum' }));
+  const who = h('div', { class: 'who' });
+  const qBox = h('div', { class: 'qbox wq' }), picBox = h('div', { class: 'pic' }), hint = h('div', { class: 'cho' });
+  const ansBox = h('div', { class: 'ans' }), prog = h('div', { class: 'prog' });
+  const pass = h('div', { class: 'pass-ov' });   // 바통 터치 가림막
+  const flash = h('div', { class: 'flash' });
+  const el = h('div', { class: 'run', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), who, timeEl, h('div', { class: 'qwrap' }, qBox, picBox, hint), ansBox, pass, flash);
+  let pos = -1, busy = false, kind = '', textInp = null, keyVal = '', keyShow = null, lastTick = -1;
+
+  function show() {
+    room = ME.room; T = teamsOf(room.run)[t]; c = cfgOf(room);
+    if (!T) return;
+    const N = arr(room.qs).length, mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
+    who.textContent = c.mode === 'rep' ? `🏃 지금 주자: ${runner.n || ''}` : '🏃 내 차례! 최대한 많이 풀어요';
+    prog.textContent = `${T.pos}/${N}`;
+    if (T.pos === pos) return;
+    pos = T.pos; busy = false;
+    const q = arr(room.qs)[arr(T.ord)[pos]]; if (!q) return;
+    qBox.innerHTML = q.t; pretty(qBox);
+    picBox.innerHTML = c.pic && q.v ? q.v : ''; picBox.hidden = !(c.pic && q.v);
+    const useChoice = c.ans === 'choice' && q.o && q.o.length;
+    const k = useChoice ? 'choice' : isNumeric(q.a) ? 'num' : 'text';
+    hint.textContent = !useChoice && k === 'text' && c.hint && q.h ? '힌트: ' + q.h : '';
+    if (k === 'choice' || k !== kind) { kind = k; clear(ansBox); buildAns(q); }
+    else if (k === 'text') { textInp.value = ''; textInp.focus(); }
+    else { keyVal = ''; keyShow(); }
+  }
+  function buildAns(q) {
+    if (kind === 'choice') {
+      clear(ansBox);
+      ansBox.append(h('div', { class: 'choices' + (q.o.length === 2 ? ' two' : '') }, q.o.map(o => { const b = h('button', { class: 'choice', onclick: () => submit(o) }); b.innerHTML = esc(o); pretty(b); return b; })),
+        h('button', { class: 'btn ghost pass-btn', onclick: () => submit('') }, '패스 ⏭'));
+    } else if (kind === 'text') {
+      textInp = h('input', { class: 'inp big', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: '정답을 써요', enterkeyhint: 'done' });
+      textInp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(textInp.value); } });
+      ansBox.append(h('div', { class: 'text-row' }, textInp, h('button', { class: 'btn pri', onclick: () => submit(textInp.value) }, '확인')), h('button', { class: 'btn ghost pass-btn', onclick: () => submit('') }, '패스 ⏭'));
+      setTimeout(() => textInp.focus(), 50);
+    } else {
+      const disp = h('div', { class: 'kdisp' });
+      keyShow = () => { disp.textContent = keyVal || ' '; };
+      const press = k => { if (k === '⌫') keyVal = keyVal.slice(0, -1); else if (k === '␣') { if (keyVal && !/\s$/.test(keyVal)) keyVal += ' '; } else if (keyVal.length < 12) keyVal += k; keyShow(); };
+      const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '/'];
+      ansBox.append(disp, h('div', { class: 'keypad' }, keys.map(k => h('button', { class: 'key', onclick: () => press(k) }, k)),
+        h('button', { class: 'key fn', onclick: () => press('␣'), title: '대분수 띄어쓰기 (예: 2 1/3)' }, '띄움'), h('button', { class: 'key fn', onclick: () => press('⌫') }, '⌫'),
+        h('button', { class: 'key ok', onclick: () => submit(keyVal) }, '확인')),
+      h('button', { class: 'btn ghost pass-btn', onclick: () => submit('') }, '패스 ⏭'));
+      keyVal = ''; keyShow();
+    }
+  }
+  async function submit(v) {
+    if (busy) return;
+    const now = api.now(); if (now < T.ta) return;
+    v = String(v == null ? '' : v).trim();
+    if (v === '' && kind !== 'choice' && !(await ask('이 문제를 패스할까요? (틀린 것으로 쳐요)', '패스', '계속 풀기'))) return;
+    busy = true;
+    const myPos = pos, q = arr(ME.room.qs)[arr(T.ord)[myPos]], ok = check(q, v), N = arr(ME.room.qs).length, sec = c.sec;
+    const res = await api.tx(P('run/T/' + t), cur => {
+      if (!cur) return cur;
+      if (cur.done || cur.pos !== myPos) return;
+      if (c.mode === 'each') { const m = arr(cur.mem)[cur.turn]; if (!m || m.u !== uid) return; }
+      const tn = api.now(); if (tn < cur.ta || tn > cur.ta + sec * 1000 + 1500) return;
+      cur.a = cur.a || {}; cur.a[myPos] = { v: v.slice(0, 40), ok, m: cur.turn, t: tn };
+      cur.pos = myPos + 1; if (cur.pos >= N) cur.done = tn;
+      return cur;
+    }).catch(() => ({ committed: false }));
+    if (!res.committed) { busy = false; return; }
+    if (!c.sg) { flash.className = 'flash on ' + (ok ? 'ok' : 'no'); flash.innerHTML = ok ? '⭕' : '❌<small>정답: ' + esc(q.a) + '</small>'; (ok ? sfx.ok : sfx.no)(); setTimeout(() => { flash.className = 'flash'; }, ok ? 450 : 1100); }
+    else sfx.climb();
+  }
+  function tick() {
+    const room = ME.room; if (!room || !T) return;
+    const now = api.now(), sec = cfgOf(room).sec, left = (T.ta + sec * 1000 - now) / 1000;
+    const mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
+    if (now < T.ta) {
+      const toGo = Math.ceil((T.ta - now) / 1000), start = room.run.at === T.ta;
+      pass.className = 'pass-ov on'; pass.innerHTML = `<div>${start ? '준비!' : '🔔 바통 터치!'}</div><b>${esc(runner.n || '')}</b><span>${start ? toGo + '초 뒤 출발' : (c.mode === 'rep' ? '아이패드를 받아요' : '내 차례예요')}</span>`;
+    } else pass.className = 'pass-ov';
+    const fill = timeEl.firstChild, num = timeEl.lastChild;
+    fill.style.width = Math.max(0, Math.min(100, left / sec * 100)) + '%';
+    num.textContent = now < T.ta ? sec + '초' : Math.max(0, Math.ceil(left)) + '초';
+    timeEl.classList.toggle('hurry', left <= 5 && now >= T.ta);
+    const s = Math.ceil(left); if (now >= T.ta && s <= 5 && s > 0 && s !== lastTick) { lastTick = s; sfx.tick(); }
+  }
+  return {
+    el, tick, after: () => { show(); tick(); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { } },
+    sameTurn: s => sigBase(s) === turnSig, next: () => show(), update: () => show(),
+  };
+}
+
+/* ================= 친구 차례: 잠김 ================= */
+function lockView(r, t) {
+  const api = ME.api, uid = api.uid, n = arr(r.teams).length;
+  const big = h('div', { class: 'lock-who' }), sub = h('div', { class: 'lock-sub' }), timer = h('div', { class: 'lock-time' }), prog = h('div', { class: 'prog' });
+  const el = h('div', { class: 'lock', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), h('div', { class: 'lock-ic' }, '🔒'), big, timer, sub);
+  function show() {
+    const room = ME.room, T = teamsOf(room.run)[t]; if (!T) return;
+    const c = cfgOf(room), mem = arr(T.mem), M = Math.max(1, mem.length), my = mem.findIndex(m => m.u === uid), runner = mem[T.turn % M] || {};
+    const s = stats(T, arr(room.qs).length);
+    prog.textContent = `${T.pos}/${arr(room.qs).length}`;
+    big.textContent = `지금은 ${runner.n || '친구'} 차례`;
+    const gap = my < 0 ? -1 : (my - T.turn + M) % M;
+    sub.className = 'lock-sub' + (gap === 1 ? ' next' : '');
+    sub.textContent = my < 0 ? '곧 우리 모둠 순서에 들어가요' : gap === 1 ? '⚡ 다음은 나! 준비해요' : `내 차례까지 ${gap}명` + (c.sg ? '' : ` · 우리 모둠 정답률 ${Math.round(s.acc * 100)}%`);
+  }
+  function tick() {
+    const room = ME.room, T = teamsOf(room.run)[t]; if (!T) return;
+    const sec = cfgOf(room).sec, now = api.now(), left = Math.max(0, Math.ceil((T.ta + sec * 1000 - now) / 1000));
+    timer.textContent = now < T.ta ? '🔔 바통 터치!' : `⏱ ${left}초`;
+  }
+  return { el, tick, after: () => { show(); tick(); }, update: show };
+}
+
+/* ================= 자가 채점 ================= */
+function gradeView(r, t) {
+  const api = ME.api, T = teamsOf(r.run)[t], qs = arr(r.qs), n = arr(r.teams).length, G = T.g || {}, A = T.a || {};
+  const ord = arr(T.ord), items = ord.map((qi, k) => ({ k, q: qs[qi], a: A[k] })).filter(x => x.a);
+  const graded = items.filter(x => G[x.k] != null).length;
+  const el = h('div', { class: 'grade', style: { '--c': teamColor(t, n) } }, teamHead(r, t),
+    h('div', { class: 'msg small' }, h('h2', {}, '🧐 우리 모둠 채점 시간'), h('p', {}, '정답은 안 알려 줘요. 우리 답이 맞았는지 모둠 친구들과 의논해서 O·X를 눌러요. 판단이 실제와 맞으면 가점, 다르면 감점!')),
+    h('ol', { class: 'glist' }, items.map(x => {
+      const row = h('li', {}, h('div', { class: 'gq', html: x.q.t }), h('div', { class: 'ga' }, '우리 답: ', h('b', {}, x.a.v === '' ? '(패스)' : x.a.v), h('span', { class: 'who' }, ' · ' + ((arr(T.mem)[x.a.m] || {}).n || ''))),
+        h('div', { class: 'gbtns' }, [[1, '⭕ 맞았다'], [0, '❌ 틀렸다']].map(([v, l]) => h('button', { class: 'gb' + (G[x.k] === v ? ' on' : '') + (v ? ' o' : ' x'), onclick: () => api.set(P(`run/T/${t}/g/${x.k}`), v) }, l))));
+      pretty(row); return row;
+    })),
+    h('button', { class: 'btn pri big wide', disabled: graded < items.length, onclick: async () => {
+      if (!(await ask('채점을 끝낼까요? 끝내면 고칠 수 없어요.'))) return;
+      await api.tx(P(`run/T/${t}/gd`), cur => cur || api.now());
+    } }, graded < items.length ? `채점 중 (${graded}/${items.length})` : '✅ 채점 끝내기'));
+  return { el };
+}
+
+/* ================= 다 풀었음 · 기다리기 ================= */
+function finView(r, t) {
+  const fo = finishOrder(r.run), k = fo.indexOf(t) + 1, c = cfgOf(r);
+  const el = h('div', { class: 'fin' }, teamHead(r, t), msgEl(k === 1 ? '🥇' : '🏁', `${k}번째로 완주!`, c.sg ? '채점도 끝! 다른 모둠을 기다려요.' : '다른 모둠을 응원하며 기다려요.'));
+  return { el, after: () => { sfx.done(); if (k === 1) confetti(); } };
+}
+
+/* ================= 결과 ================= */
+function endView(r, t) {
+  const rows = results(r), c = cfgOf(r), me = rows.find(x => x.t === t), n = arr(r.teams).length;
+  if (!me) return { el: msgEl('🏁', '경기 끝!', '다음 판에 함께해요.') };
+  const T = teamsOf(r.run)[t], qs = arr(r.qs), A = T.a || {}, G = T.g || {};
+  const el = h('div', { class: 'end', style: { '--c': teamColor(t, n) } }, teamHead(r, t),
+    h('div', { class: 'rank-big' }, me.rank === 1 ? '🥇' : me.rank === 2 ? '🥈' : me.rank === 3 ? '🥉' : '🏅', h('b', {}, `${me.rank}등`), h('span', {}, `${me.total}점`)),
+    h('div', { class: 'panel break' },
+      h('div', {}, `정답 ${me.ok}/${me.N} × ${c.pt}`, h('b', {}, me.base)),
+      h('div', {}, me.fr ? `${me.fr}번째 완주 시간 가점` : '시간 가점', h('b', {}, '+' + me.bonus)),
+      c.sg ? h('div', {}, `자가 채점 (맞음 ${me.m} · 틀림 ${me.w})`, h('b', {}, (me.self >= 0 ? '+' : '') + me.self)) : null,
+      h('div', { class: 'tot' }, '합계', h('b', {}, me.total))),
+    h('div', { class: 'panel' }, h('h3', {}, '📋 우리 모둠 답 돌아보기'), h('ol', { class: 'rev' }, arr(T.ord).map((qi, k) => {
+      const a = A[k], q = qs[qi];
+      const li = h('li', { class: a ? (a.ok ? 'ok' : 'no') : 'skip' }, h('div', { class: 'rq', html: q.t }),
+        h('div', {}, a ? (a.ok ? '✅ ' : '❌ ') : '⬜ ', a ? (a.v === '' ? '(패스)' : a.v) : '(못 품)', a && a.ok ? null : h('b', { class: 'ans' }, ' → 정답 ' + q.a),
+          c.sg && G[k] != null ? h('span', { class: 'sg' }, ` · 우리 채점 ${G[k] ? 'O' : 'X'} ${!!G[k] === !!(a && a.ok) ? '👍' : '🙈'}`) : null));
+      pretty(li); return li;
+    }))));
+  return { el, after: () => { sfx.fanfare(); if (me.rank === 1) confetti(); } };
+}
+
+boot();

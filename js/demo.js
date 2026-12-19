@@ -1,0 +1,54 @@
+// 🤖 체험 모드 (host.html?demo=1) — Firebase 없이 진행 화면 하나로 미리 해 보기
+// 가상 학생이 모둠에 들어오고, 자기 차례가 되면 1.5~4초마다 문제를 푼다(모둠마다 정답률이 조금씩 다름).
+// 자가 채점 모드면 다 푼 뒤 스스로 O·X 도 매긴다. 학생 화면과 같은 transaction 규칙으로 쓴다.
+import { check } from './check.js';
+
+const NAMES = ['가온', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '하늘', '보라', '소라', '이슬', '한별', '누리', '들찬', '해솔', '시우', '도담', '예솔'];
+const ACC = [0.86, 0.62, 0.74, 0.55, 0.8, 0.68, 0.9, 0.6];
+const arr = v => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : []);
+const next = {};
+
+export function addBots(api, code, room, per = 3) {
+  const up = {}; let k = 0;
+  arr(room.teams).forEach((t, i) => {
+    for (let j = 0; j < per; j++) up[`players/bot${i}_${j}`] = { n: NAMES[k++ % NAMES.length], t: i, at: api.now() + k, on: true };
+    up['seats/' + i] = { uid: 'bot' + i, on: true, at: api.now(), names: Array.from({ length: per }, (_, j) => NAMES[(i * per + j) % NAMES.length]) };
+  });
+  return api.update('rooms/' + code, up);
+}
+
+export function botTick(api, code, room) {
+  if (!room || room.status !== 'play' || !room.run) return;
+  const cfg = Object.assign({ sec: 30, mode: 'each' }, room.cfg || {}), now = api.now(), qs = arr(room.qs), N = qs.length;
+  arr(room.run.T).forEach((T, i) => {
+    if (!T) return;
+    if (T.done) {
+      if (cfg.sg && !T.gd && !next['g' + i]) {
+        next['g' + i] = 1;
+        setTimeout(() => {
+          const g = {}; Object.entries(T.a || {}).forEach(([k, a]) => { if (a) g[k] = Math.random() < 0.75 ? (a.ok ? 1 : 0) : (a.ok ? 0 : 1); });
+          api.update(`rooms/${code}/run/T/${i}`, { g, gd: api.now() });
+        }, 2500 + Math.random() * 2500);
+      }
+      return;
+    }
+    const mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
+    const isBot = cfg.mode === 'rep' ? String(((room.seats || {})[i] || {}).uid || '').startsWith('bot') : String(runner.u || '').startsWith('bot');
+    if (!isBot || now < T.ta || now > T.ta + cfg.sec * 1000) return;
+    const key = i + ':' + T.ta + ':' + T.pos;
+    if (!next[key]) { next[key] = now + 1500 + Math.random() * 2500; return; }
+    if (now < next[key]) return;
+    next[key] = Infinity;
+    const q = qs[arr(T.ord)[T.pos]]; if (!q) return;
+    const good = Math.random() < ACC[i % ACC.length];
+    const wrong = (q.o || []).find(o => o !== q.a) || '모르겠어';
+    const v = good ? q.a : wrong, ok = check(q, v), myPos = T.pos;
+    api.tx(`rooms/${code}/run/T/${i}`, cur => {
+      if (!cur || cur.done || cur.pos !== myPos) return;
+      const tn = api.now(); if (tn < cur.ta || tn > cur.ta + cfg.sec * 1000) return;
+      cur.a = cur.a || {}; cur.a[myPos] = { v: String(v).slice(0, 40), ok, m: cur.turn, t: tn };
+      cur.pos = myPos + 1; if (cur.pos >= N) cur.done = tn;
+      return cur;
+    }).catch(() => { });
+  });
+}

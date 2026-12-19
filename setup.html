@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🪜 수학 이어달리기 · 우리 학교 연결하기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/base.css">
+<style>
+  main { max-width: 820px; margin: 0 auto; padding: 24px 16px 60px; display: grid; gap: 16px; }
+  .top h1 { font-size: 2.4rem; margin: 0; } .top p { font-size: 1.05rem; line-height: 1.6; }
+  .step h2 { font-size: 1.4rem; } .step h2 em { font-style: normal; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; margin-right: 6px; }
+  .step p { line-height: 1.65; } code { background: #f1ede2; border-radius: 6px; padding: 1px 6px; }
+  .tip { background: #fff7d6; border: 2px dashed var(--ink); border-radius: 12px; padding: 10px 12px; }
+  pre { white-space: pre-wrap; background: #26233a; color: #e9f5ff; border-radius: 12px; padding: 12px; font-size: 13px; max-height: 320px; overflow: auto; }
+  .ok { background: #e3f8ec; border: 3px solid var(--ok); border-radius: 12px; padding: 10px; font-weight: 800; margin-top: 10px; }
+  .ng { background: #ffe9ec; border: 3px solid var(--no); border-radius: 12px; padding: 10px; font-weight: 800; margin-top: 10px; }
+  .lnk { word-break: break-all; background: #fff; border: 2px solid var(--ink); border-radius: 10px; padding: 8px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="panel top">
+    <p class="hint">다른 학교 선생님용</p>
+    <h1>🪜 수학 이어달리기 · 우리 학교 연결하기</h1>
+    <p>선생님의 <b>Firebase(구글의 무료 실시간 저장소)</b>에 연결하면 경기 기록은 선생님 계정에만 저장돼요. 무료 Spark 요금제로 충분하고, 설치 없이 10분이면 끝나요.</p>
+  </header>
+  <section class="panel step"><h2><em>1</em>Firebase 프로젝트 만들기</h2>
+    <p><a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase 콘솔 ↗</a> → <b>프로젝트 만들기</b>. 이름은 <code>relay-학교이름</code>처럼 아무거나. Gemini·애널리틱스는 꺼도 돼요.</p>
+    <div class="tip">💡 <b>프로젝트가 목록에 안 보이면</b>: ① 오른쪽 위 구글 계정이 프로젝트를 만든 계정인지 확인 ② 프로젝트 선택 창의 <b>전체</b> 탭에서 이름 검색 ③ 그래도 없으면 주소창에 <code>https://console.firebase.google.com/project/프로젝트ID/overview</code> 를 직접 넣어요 ④ 처음이면 약관 동의 창이 떠 있는지도 확인해요. 학교 구글 계정이 막혀 있으면 개인 계정으로 해요.</div>
+  </section>
+  <section class="panel step"><h2><em>2</em>익명 로그인 켜기</h2>
+    <p><b>빌드 → Authentication → 시작하기 → 로그인 방법 → 익명 → 사용 설정</b> 후 저장. 학생은 구글 계정 없이 접속해요.</p></section>
+  <section class="panel step"><h2><em>3</em>Realtime Database 만들기</h2>
+    <p><b>빌드 → Realtime Database → 데이터베이스 만들기</b> → 위치 <b>싱가포르(asia-southeast1)</b> → <b>잠금 모드로 시작</b>. ("Firestore"가 아니라 "Realtime Database"예요)</p></section>
+  <section class="panel step"><h2><em>4</em>보안 규칙 붙여 넣기</h2>
+    <p>Realtime Database 의 <b>규칙</b> 탭 내용을 모두 지우고, 아래 규칙을 붙여 넣은 뒤 <b>게시</b>.</p>
+    <div class="row"><button class="btn pri" id="copyRules">📋 보안 규칙 복사</button></div>
+    <pre id="rulesBox">불러오는 중…</pre>
+    <p class="hint">규칙이 하는 일: 경기 진행은 방을 만든 선생님 기기만, 학생은 자기 이름·모둠 자리와 경기 중 자기 모둠 답만 쓸 수 있어요.</p></section>
+  <section class="panel step"><h2><em>5</em>웹 앱 등록하고 설정값 붙여 넣기</h2>
+    <p><b>⚙️ 프로젝트 설정 → 내 앱 → &lt;/&gt;(웹)</b> → 별명 → 앱 등록. 나오는 <code>const firebaseConfig = { … };</code> 를 통째로 붙여 넣어요.</p>
+    <textarea id="cfg" class="inp mono" rows="8" spellcheck="false" placeholder='const firebaseConfig = { apiKey: "AIza...", databaseURL: "https://...-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "...", ... };'></textarea></section>
+  <section class="panel step"><h2><em>6</em>연결 시험</h2>
+    <button class="btn pri big" id="test">연결 시험하기</button>
+    <div id="result" aria-live="polite"></div></section>
+</main>
+<script type="module">
+import { configFromCode, saveCode } from './js/fb.js';
+import { toast, h } from './js/util.js';
+const $ = id => document.getElementById(id);
+let rules = '';
+fetch('database.rules.json', { cache: 'no-store' }).then(r => r.text()).then(t => { rules = t; $('rulesBox').textContent = t; }).catch(() => { $('rulesBox').textContent = '규칙 파일을 못 불러왔어요. 새로 고침해 주세요.'; });
+$('copyRules').onclick = () => navigator.clipboard.writeText(rules).then(() => toast('복사했어요! 규칙 탭에 붙여 넣고 게시를 눌러요.'), () => toast('자동 복사가 막혔어요. 아래 내용을 직접 복사해요.'));
+const pick = (t, k) => { const m = t.match(new RegExp(k + '\\s*:\\s*["\'`]([^"\'`]+)["\'`]')); return m ? m[1].trim() : ''; };
+function parse(t) {
+  const apiKey = pick(t, 'apiKey'), projectId = pick(t, 'projectId'), url = pick(t, 'databaseURL');
+  if (!apiKey || !projectId) return { err: 'apiKey와 projectId를 못 찾았어요. firebaseConfig를 통째로 붙여 넣어요.' };
+  if (!url) return { err: 'databaseURL이 없어요. 3단계를 먼저 하고, 프로젝트 설정 화면을 새로 고친 뒤 다시 복사해요.' };
+  let m = url.match(/^https:\/\/([^.]+)\.([a-z0-9-]+)\.firebasedatabase\.app/), region = '';
+  if (m) region = m[2]; else if (/firebaseio\.com/.test(url)) region = 'us-central1'; else return { err: 'databaseURL 모양이 낯설어요: ' + url };
+  return { code: apiKey + '.' + projectId + '.' + region, region };
+}
+const out = (cls, ...k) => { const d = h('div', { class: cls }, ...k); $('result').append(d); return d; };
+const to = ms => new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms));
+$('test').onclick = async () => {
+  const btn = $('test'); $('result').replaceChildren();
+  const p = parse($('cfg').value); if (p.err) return out('ng', p.err);
+  btn.disabled = true; btn.textContent = '시험하는 중…';
+  try {
+    const S = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const [A, Au, D] = await Promise.all([import(S + 'firebase-app.js'), import(S + 'firebase-auth.js'), import(S + 'firebase-database.js')]);
+    const app = A.initializeApp(configFromCode(p.code), 't' + Date.now());
+    try { await Promise.race([Au.signInAnonymously(Au.getAuth(app)), to(10000)]); }
+    catch (e) { const c = String(e.code || e.message); return out('ng', /operation-not-allowed|admin-restricted/.test(c) ? '2단계: 익명 로그인이 꺼져 있어요.' : '로그인 시험 실패 (' + c + ')'); }
+    try { await Promise.race([D.get(D.ref(D.getDatabase(app), 'rooms/0000/hostUid')), to(10000)]); }
+    catch (e) { const c = String(e.code || e.message); return out('ng', /permission/i.test(c) ? '4단계: 보안 규칙이 아직 적용되지 않았어요. 게시를 눌렀나요?' : '3단계: 데이터베이스에 닿지 않아요 (' + c + ')'); }
+    saveCode(p.code);
+    const base = location.origin + location.pathname.replace(/[^/]*$/, ''), host = base + 'host.html?fb=' + encodeURIComponent(p.code);
+    out('ok', '🎉 연결 성공! 아래 진행자 주소를 즐겨찾기에 넣어 두세요.');
+    out('lnk', host);
+    out('row', h('a', { class: 'btn pri', href: host }, '진행자 화면 열기'));
+    out('hint', '연결 코드: ' + p.code + ' — 직접 배포한 사이트라면 js/config.js 의 DEFAULT_FB 에 넣어 두면 주소가 짧아져요.');
+  } finally { btn.disabled = false; btn.textContent = '연결 시험하기'; }
+};
+</script>
+</body>
+</html>
