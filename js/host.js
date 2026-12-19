@@ -1,10 +1,10 @@
-// 🪜 수학 이어달리기 — 진행(교사·TV) 화면
+// 🪜 문제 이어달리기 — 진행(교사·TV) 화면
 // 흐름: ① 문제 범위 고르기 → ② 방 열기(대기실: QR·모둠·규칙) → ③ 경기(3D 사다리 현황) → ④ 결과(시상대·점수표·💰 MKL)
 import { connect, findCode, configFromCode, saveCode, isDemo } from './fb.js';
 import * as DEMO from './demo.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, mmss, unlockAudio } from './util.js';
 import { SUBJECTS, listUnits, build, mySets, saveMySets, parseLines, toLines } from './bank.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, RUNG } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, RUNG, stepWord } from './score.js';
 import * as MKL from './mkl.js';
 
 const app = $('#app');
@@ -47,7 +47,7 @@ function needCode(msg) {
 async function pickScreen() {
   screen('pick'); S3() && S3().idle();
   const body = h('div', { class: 'pick' });
-  app.append(header('🪜 수학 이어달리기', '문제 범위 고르기'), body);
+  app.append(header('🪜 문제 이어달리기', '문제 범위 고르기'), body);
   const tabs = h('div', { class: 'tabs' }), grades = h('div', { class: 'chips' }), units = h('div', { class: 'units' });
   const basket = h('div', { class: 'basket' }), preview = h('div', { class: 'preview' });
   const nq = stepper('모둠별 문제 수', H.nq, 5, 60, v => { H.nq = v; H.qs = null; drawBasket(); }, 5);
@@ -176,7 +176,7 @@ function lobbyScreen() {
   try { new window.QRCode(qr, { text: url, width: 360, height: 360, correctLevel: window.QRCode.CorrectLevel.M }); } catch (e) { qr.textContent = '아래 주소로 접속'; }
   const teamsBox = h('div', { class: 'teams' }), rulesBox = h('div', { class: 'rules' }), info = h('div', { class: 'qinfo' });
   const nTeam = h('span'); let manualN = arr(H.room.teams).length || 4;
-  app.append(header('🪜 수학 이어달리기 · 대기실', '', code),
+  app.append(header('🪜 문제 이어달리기 · 대기실', '', code),
     h('div', { class: 'lobby' },
       h('section', { class: 'panel join' }, qr, h('div', { class: 'big-code' }, code), h('div', { class: 'url' }, url),
         h('p', { class: 'hint' }, '아이패드로 QR을 찍거나 주소로 들어와요.'), info),
@@ -220,13 +220,14 @@ function lobbyScreen() {
     const c = cfgOf(H.room); clear(rulesBox);
     const set = (k, v) => { api.update(roomPath('cfg'), { [k]: v }); const p = JSON.parse(store('rl_cfg') || '{}'); p[k] = v; store('rl_cfg', JSON.stringify(p)); };
     rulesBox.append(...[
+      seg('무대', c.stage, [['ladder', '🪜 사다리 오르기', 'TV: 정답률만큼 사다리를 오르락내리락'], ['track', '🏃 이어달리기 트랙', 'TV: 맞힌 만큼 도착선을 향해 달려요']], v => set('stage', v)),
       seg('방식', c.mode, [['each', '📱 각자 아이패드', '내 차례인 사람만 입력, 나머지는 잠김'], ['rep', '🙌 모둠 대표 1대', '아이패드 한 대를 주자끼리 넘겨요']], v => set('mode', v)),
       stepper('주자 1명 시간(초)', c.sec, 10, 180, v => set('sec', v), 5),
       seg('정답 입력', c.ans, [['choice', '👆 보기 고르기', '보기가 있는 문제는 4지선다'], ['type', '⌨️ 직접 쓰기', '수는 숫자판, 글은 키보드']], v => set('ans', v)),
       toggle('🔤 글 답에 초성 힌트', c.hint, v => set('hint', v)),
       toggle('🖼 수학 그림 힌트 보이기', c.pic, v => set('pic', v)),
       toggle('🧐 자가 채점 모드', c.sg, v => set('sg', v), '다 푼 뒤 모둠이 스스로 O·X 채점 → 실제와 같으면 가점, 다르면 감점. 경기 중에는 정답 여부를 보여 주지 않아요(사다리 = 푼 문제).'),
-      toggle('🔥 피버타임', c.fv && !c.sg, v => set('fv', v), c.sg ? '자가 채점 모드에서는 쓸 수 없어요(정답 여부가 드러나서).' : `한 모둠이 ${c.fvN}·${c.fvN * 2}·${c.fvN * 3}…개 연속으로 맞힐 때마다 다른 모둠 모두 사다리 한 칸 ↓ (한 칸 −${c.fvPt}점)`),
+      toggle('🔥 피버타임', c.fv && !c.sg, v => set('fv', v), c.sg ? '자가 채점 모드에서는 쓸 수 없어요(정답 여부가 드러나서).' : `한 모둠이 ${c.fvN}·${c.fvN * 2}·${c.fvN * 3}…개 연속으로 맞힐 때마다 다른 모둠 모두 ${stepWord(c)} (한 번에 −${c.fvPt}점)`),
       feverOn(c) ? h('div', { class: 'score-rule' },
         stepper('피버 연속 정답', c.fvN, 3, 10, v => set('fvN', v)),
         stepper('한 칸 내려갈 때 감점', c.fvPt, 0, 20, v => set('fvPt', v))) : null,
@@ -259,7 +260,7 @@ function lobbyScreen() {
     });
     const loose = Object.entries(players).filter(([, p]) => p.t == null || p.t < 0 || p.t >= n);
     if (loose.length && c.mode === 'each') teamsBox.append(h('div', { class: 'hint' }, '모둠을 고르는 중: ' + loose.map(([, p]) => p.n).join(', ')));
-    S3() && S3().lobby(teams.map(t => t.n), on, subs);
+    S3() && S3().lobby(teams.map(t => t.n), on, subs, c.stage);
   }
   function drawInfo() {
     const r = H.room; clear(info);
@@ -312,7 +313,7 @@ function lobbyScreen() {
 function playScreen() {
   screen('play');
   const api = H.api;
-  const head = header('🪜 수학 이어달리기', H.room.label || '', H.code);
+  const head = header(cfgOf(H.room).stage === 'track' ? '🏃 문제 이어달리기' : '🪜 문제 이어달리기', H.room.label || '', H.code);
   const clock = h('span', { class: 'clock' }, '0:00');
   head.querySelector('.hd-right').prepend(clock,
     h('button', { class: 'btn small', onclick: async () => { if (await ask('지금 끝내고 결과를 볼까요? (못 푼 문제는 틀린 것으로)')) finish(true); } }, '🏁 끝내기'),
@@ -332,7 +333,7 @@ function playScreen() {
       const n = rows.length, k = (x.fv.fev[x.fv.fev.length - 1] || {}).n || 5;
       fever.style.setProperty('--c', teamColor(i, n));
       clear(fever); fever.append(h('div', { class: 'fv-in' }, h('div', { class: 'fv-t' }, '🔥 피버타임! 🔥'),
-        h('div', { class: 'fv-s' }, h('b', {}, x.name), ` ${k}연속 정답!`), h('div', { class: 'fv-d' }, '다른 모둠 모두 사다리 한 칸 ⬇')));
+        h('div', { class: 'fv-s' }, h('b', {}, x.name), ` ${k}연속 정답!`), h('div', { class: 'fv-d' }, '다른 모둠 모두 ' + stepWord(cfgOf(H.room)))));
       fever.className = 'fever on'; sfx.fanfare(); confetti();
       clearTimeout(fevTimer); fevTimer = setTimeout(() => { fever.className = 'fever'; }, 2600);
     });
@@ -346,7 +347,8 @@ function playScreen() {
       const s = stats(t, N), mem = arr(t.mem), runner = mem[t.turn % Math.max(1, mem.length)] || { n: '?' };
       const left = Math.max(0, (t.ta + c.sec * 1000 - now) / 1000), wait = now < t.ta;
       const fv = FV[i] || { streak: 0, made: 0, drop: 0 };
-      const hv = c.sg ? s.done / Math.max(1, N) : Math.max(0, s.acc - fv.drop * RUNG);
+      // 높이(사다리) = 정답률, 거리(트랙) = 맞힌 수 ÷ 문제 수. 자가 채점이면 둘 다 푼 문제 비율. 피버를 맞으면 10% 씩 뒤로
+      const hv = c.sg ? s.done / Math.max(1, N) : Math.max(0, (c.stage === 'track' ? s.ok / Math.max(1, N) : s.acc) - fv.drop * RUNG);
       const L = last[i] || (last[i] = { done: 0, ok: 0, turn: t.turn, ta: t.ta, h: 0, drop: fv.drop });
       let dir = 0;
       if (fv.drop > L.drop) dir = -1;   // 다른 모둠 피버로 한 칸 쭉
@@ -372,10 +374,11 @@ function playScreen() {
     else cd.className = 'countdown';
     // 3D 사다리 / 2D 막대
     const S = S3();
-    const title = c.sg ? '푼 문제' : '정답률';
+    const title = c.sg ? '푼 문제' : '정답률', track = c.stage === 'track';
     if (S) {
-      S.race(rows.map(x => ({ name: x.name, h: x.h, done: x.fr, dir: x.dir, html:
-        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : '🏃 ' + esc(x.runner.n)}</em><i>${c.sg ? x.s.done + '/' + x.N : Math.round(x.h * 100) + '%'}${fvTag(x)}</i><b>${esc(x.name)}</b>` })), { title });
+      S.race(rows.map(x => ({ name: x.name, h: x.h, done: x.fr, dir: x.dir, pass: x.wait, html: track
+        ? `<b>${esc(x.name)}</b><i>${c.sg ? x.s.done + '/' + x.N : '✔' + x.s.ok}${fvTag(x)}</i><em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 도착' : x.wait ? '🔔 바통!' : '🏃 ' + esc(x.runner.n)}</em>` :
+        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : '🏃 ' + esc(x.runner.n)}</em><i>${c.sg ? x.s.done + '/' + x.N : Math.round(x.h * 100) + '%'}${fvTag(x)}</i><b>${esc(x.name)}</b>` })), { title, stage: c.stage });
       board2d.hidden = true;
     } else {
       board2d.hidden = false; clear(board2d);

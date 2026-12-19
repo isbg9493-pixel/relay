@@ -1,5 +1,5 @@
 /**
- * 수학 이어달리기 — 진행자 큰 화면의 3D 무대 (window.Stage3D) · 🪜 사다리 오르기
+ * 문제 이어달리기 — 진행자 큰 화면의 3D 무대 (window.Stage3D) · 🪜 사다리 오르기 / 🏃 이어달리기 트랙
  *
  * 무엇을: 맑은 하늘 운동장에 모둠마다 높은 사다리 하나. 모둠 꼬마 캐릭터가
  *   대기실에서는 사다리 앞에서 손을 흔들고(들어온 모둠만 밝게) → 경기 중에는 정답률(자가 채점 모드면 푼 문제 비율)만큼
@@ -9,13 +9,16 @@
  * 점수·순위 계산은 하나도 하지 않는다(받은 값을 그리기만).
  *
  * 쓰는 법(host.js): Stage3D.lobby(names, on[], subs) | Stage3D.race(rows, meta) | Stage3D.podium(names, top, rest) | Stage3D.idle()
- *   rows = [{ name, h: 0~1, html: 이름표, done: 완주 순서(0=아직), dir: +1 올라감 / -1 미끄러짐 / 0 }]
+ *   rows = [{ name, h: 0~1, html: 이름표, done: 완주 순서(0=아직), dir: +1 올라감 / -1 미끄러짐 / 0, pass: 바통 터치 중 }]
+ *   meta.stage = 'ladder'(기본, 사다리 높이) | 'track'(운동장 직선 트랙, 왼쪽 출발 → 오른쪽 도착선까지 h 만큼 달림)
+ *   lobby(names, on, subs, stage) 도 무대를 받아 그 무대를 뒤에 깔아 둔다.
  */
 const CDN = [new URL('../vendor/three.module.min.js', import.meta.url).href, 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js', 'https://unpkg.com/three@0.170.0/build/three.module.js'];
 const Stage3D = (window.Stage3D = { on: false });
 let THREE, renderer, scene, camera, clock, tagLayer, GRAD, G = {};
 const LH = 9;                      // 사다리 높이 (10칸)
-const S = { n: 0, names: [], chars: [], ladders: [], mode: '', steps: [], ladderG: null, sp: 2.6, board: null, boardTitle: '',
+const TL = 24, LW = 2.3;           // 🏃 트랙 길이(출발 −12 → 도착 +12)·레인 폭
+const S = { stage: 'ladder', trackG: null, lanes: [], n: 0, names: [], chars: [], ladders: [], mode: '', steps: [], ladderG: null, sp: 2.6, board: null, boardTitle: '',
   cam: { p: [0, 5, 22], l: [0, 4.5, 0], tp: [0, 5, 22], tl: [0, 4.5, 0] }, shift: [0, 0], tshift: [0, 0], t: 0 };
 
 /* ---------- 작은 도구 ---------- */
@@ -121,6 +124,46 @@ function buildLadders(n) {
   g.add(board); S.board = { m: board, mat: bm };
   scene.add(g);
 }
+/* ---------- 🏃 이어달리기 트랙 ----------
+   모둠마다 한 레인(1모둠이 맨 뒤). 왼쪽 흰 출발선 → 오른쪽 체크무늬 도착선 + 아치. 앞쪽 가장자리에 0~100% 눈금. */
+const laneZ = (i, n) => (i - (n - 1) / 2) * LW - 2.2;   // 트랙 가운데를 조금 뒤로 → 대기실에서는 캐릭터가 트랙 앞에 선다
+function buildTrack(n) {
+  if (S.trackG) { scene.remove(S.trackG); S.trackG.traverse((o) => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach((m) => { if (m && m.map && m.map.dispose) m.map.dispose(); }); }); }
+  const g = (S.trackG = new THREE.Group()), D = n * LW, z0 = laneZ(0, n) - LW / 2, z1 = laneZ(n - 1, n) + LW / 2, zc = (z0 + z1) / 2;
+  const flat = (w, d, m, x, y, z) => { const o = mesh(new THREE.PlaneGeometry(w, d), m, x, y, z); o.rotation.x = -Math.PI / 2; g.add(o); return o; };
+  flat(TL + 9, D + 1.6, toon(0xd9653f), 0, 0.004, zc);                       // 붉은 우레탄
+  flat(TL + 9, 0.5, toon(0x9fdc8c), 0, 0.006, z1 + 1.05);                      // 앞 잔디 띠
+  const white = basic(0xffffff);
+  for (let k = 0; k <= n; k++) flat(TL + 9, 0.06, white, 0, 0.008, z0 + k * LW);   // 레인 선
+  flat(0.16, D, white, -TL / 2, 0.009, zc);                                      // 출발선
+  const chk = canvasTex(64, 256, (c, w, hh) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 4; x++) { c.fillStyle = (x + y) % 2 ? '#26233a' : '#ffffff'; c.fillRect(x * 16, y * 16, 16, 16); } });
+  chk.wrapT = THREE.RepeatWrapping; chk.repeat.set(1, Math.max(1, n / 2));
+  flat(0.7, D, basic(0xffffff, { map: chk }), TL / 2, 0.01, zc);                   // 도착선 체크무늬
+  // 레인 번호 (출발선 뒤 바닥)
+  for (let i = 0; i < n; i++) {
+    const t = canvasTex(96, 96, (c) => { c.fillStyle = '#' + teamCol(i, n).getHexString(THREE.SRGBColorSpace); c.beginPath(); c.arc(48, 48, 44, 0, 7); c.fill(); c.fillStyle = '#26233a'; c.font = '900 60px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i + 1), 48, 54); });
+    flat(1.0, 1.0, basic(0xffffff, { map: t, transparent: true }), -TL / 2 - 1.6, 0.012, laneZ(i, n));
+  }
+  // 거리 눈금 (앞 잔디 띠 위) 0·20·…·100%
+  for (let k = 0; k <= 5; k++) {
+    const t = canvasTex(128, 64, (c) => { c.fillStyle = '#fff'; c.font = '900 46px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k * 20 + '%', 64, 34); });
+    flat(1.5, 0.75, basic(0xffffff, { map: t, transparent: true, depthWrite: false }), -TL / 2 + TL * k / 5, 0.014, z1 + 0.95);
+  }
+  // 도착 아치
+  const post = new THREE.CylinderGeometry(0.12, 0.12, 3.6, 10), pm = toon(0xf5f7ff);
+  g.add(mesh(post, pm, TL / 2, 1.8, z0 - 0.4), mesh(post, pm, TL / 2, 1.8, z1 + 0.4));
+  g.add(mesh(new THREE.BoxGeometry(0.22, 0.22, D + 0.8), toon(0xff6a4d), TL / 2, 3.55, zc));          // 위 가로대 (레인을 가로지름)
+  // '도착' 간판은 카메라 쪽을 보게 앞 기둥 꼭대기에
+  const ban = canvasTex(256, 112, (c, w, hh) => { c.fillStyle = '#ff6a4d'; c.beginPath(); c.roundRect(4, 4, w - 8, hh - 8, 22); c.fill(); c.lineWidth = 8; c.strokeStyle = '#26233a'; c.stroke(); c.fillStyle = '#fff'; c.font = '900 64px Jua, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('도착', w / 2, hh / 2 + 4); });
+  g.add(mesh(new THREE.PlaneGeometry(2.2, 0.96), basic(0xffffff, { map: ban, transparent: true }), TL / 2, 4.25, zc));
+  g.visible = false; scene.add(g);
+}
+function showStage(st) {
+  S.stage = st === 'track' ? 'track' : 'ladder';
+  if (S.ladderG) S.ladderG.visible = S.stage === 'ladder';
+  if (S.trackG) S.trackG.visible = S.stage === 'track';
+  S.chars.forEach((c) => { c.track = S.stage === 'track'; if (c.baton) c.baton.visible = c.track; });
+}
 function setBoardTitle(title) {
   if (S.boardTitle === title) return; S.boardTitle = title;
   if (S.board) { if (S.board.mat.map) S.board.mat.map.dispose(); S.board.mat.map = boardTex(title); S.board.mat.needsUpdate = true; }
@@ -221,8 +264,14 @@ function ensure(names) {
   const n = names.length;
   if (n !== S.n) {
     S.chars.forEach((c) => { scene.remove(c.root); c.tag.remove(); c.mats.forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); });
-    S.chars = []; S.n = n; buildLadders(n);
-    for (let i = 0; i < n; i++) { const c = makeChar(i, n); c.x = c.tx = S.ladders[i].x; c.z = c.tz = 1.2; S.chars.push(c); }
+    S.chars = []; S.n = n; buildLadders(n); buildTrack(n);
+    for (let i = 0; i < n; i++) {
+      const c = makeChar(i, n); c.x = c.tx = S.ladders[i].x; c.z = c.tz = 1.2; S.chars.push(c);
+      // 🏃 트랙용 바통 (오른손) — makeChar 는 팀게임과 같은 코드라 밖에서 붙인다
+      const bt = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), toon(0xffd23f), 0, -0.4, 0.12); bt.rotation.x = Math.PI / 2; bt.visible = false;
+      c.armR.add(bt); c.baton = bt; c.mats.push(bt.material);
+    }
+    showStage(S.stage);
   }
   S.chars.forEach((c) => { c.root.visible = true; });
   S.names = names.slice();
@@ -234,14 +283,14 @@ function fitDist(w, hgt) { return Math.max(hgt / 2 / TAN, w / 2 / TAN / camera.a
 
 /* ---------- 화면별 ---------- */
 Stage3D.idle = function () {
-  S.mode = 'idle'; hideSteps(); if (S.ladderG) S.ladderG.visible = true;
+  S.mode = 'idle'; hideSteps(); showStage(S.stage);
   S.chars.forEach((c) => { c.tagOn = false; c.tx = c.ladderX != null ? c.ladderX : c.tx; c.tz = 1.2; c.ty = 0; c.onLadder = false; c.tdim = 0.4; c.anim = 'idle'; c.step = -1; });
   const W = Math.max(1, S.n) * S.sp + 3;
   setCam([0, LH * 0.6, fitDist(W, LH + 5) + 2], [0, LH * 0.5, 0]);
 };
 /** 대기실: 사다리 앞에 서서, 친구가 들어온 모둠은 손을 흔들고 아직인 모둠은 어둡게 졸고 있다. subs = [[{n, on}]] 모둠원 이름표 */
-Stage3D.lobby = function (names, on, subs) {
-  ensure(names); const n = S.n, enter = S.mode !== 'lobby'; S.mode = 'lobby'; hideSteps();
+Stage3D.lobby = function (names, on, subs, stage) {
+  ensure(names); const n = S.n, enter = S.mode !== 'lobby'; S.mode = 'lobby'; hideSteps(); showStage(stage || S.stage);
   S.chars.forEach((c, i) => {
     const o = !!on[i];
     c.tx = S.ladders[i].x; c.tz = 1.25; c.ty = 0; c.onLadder = false; c.step = -1; c.tyaw = 0; c.tsc = Math.min(1.3, S.sp / 2.2); c.crown.visible = false;
@@ -251,14 +300,14 @@ Stage3D.lobby = function (names, on, subs) {
     setTag(c, '<b>' + esc(names[i]) + '</b>' + sub, (o ? '' : 'off') + ' ft' + (n > 6 ? ' sm' : ''));
   });
   S.ladders.forEach((L) => { L.fs = 0; flagRank(L, 0); });
-  S.ladderG.visible = true;
   // 화면 아래 띠(약 30%)에 캐릭터 전신 — 위쪽은 QR·모둠 카드 자리. 바닥이 화면 맨 아래에 오도록 눈높이를 맞춘다
   const W = n * S.sp + 3.5, d = Math.max(19.5, fitDist(W, 0) * 1.05), lookY = TAN * d - 0.55;
   setCam([0, lookY - 0.6, 1.25 + d], [0, lookY, 1.25], [0, 0]);
 };
 /** 경기: rows[i] = {name, h, html, done, dir} */
 Stage3D.race = function (rows, meta) {
-  ensure(rows.map((r) => r.name)); S.mode = 'race'; hideSteps(); S.ladderG.visible = true;
+  ensure(rows.map((r) => r.name)); S.mode = 'race'; hideSteps(); showStage(meta && meta.stage);
+  if (S.stage === 'track') return raceTrack(rows);
   setBoardTitle((meta && meta.title) || '정답률');
   const best = Math.max(0, ...rows.map((r) => r.h || 0));
   S.chars.forEach((c, i) => {
@@ -277,9 +326,32 @@ Stage3D.race = function (rows, meta) {
   const W = S.n * S.sp + 3.6;
   setCam([0, LH * 0.62, fitDist(W, LH + 9.6) + 1.2], [0, LH * 0.6, 0], [0, 0.03]);
 };
+/** 🏃 트랙: h 만큼 출발선 → 도착선. 다 풀면 도착선 너머에서 응원, 바통 터치 중이면 제자리 콩콩 */
+function raceTrack(rows) {
+  const n = S.n, best = Math.max(0, ...rows.map((r) => r.h || 0));
+  S.chars.forEach((c, i) => {
+    const r = rows[i], h = Math.max(0, Math.min(1, r.h || 0));
+    c.onLadder = false; c.step = -1; c.ty = 0; c.tdim = 0; c.tagOn = true; c.tsc = n > 6 ? 1.1 : 1.4;
+    c.tz = laneZ(i, n); c.tx = r.done ? TL / 2 + 1.4 + (r.done - 1) * 0.25 : -TL / 2 + h * TL;
+    c.tyaw = r.done ? 0.35 : 1.25;   // 오른쪽(도착선)을 보며 살짝 카메라 쪽으로
+    if (r.dir < 0) c.slipT = 1.1;
+    if (r.pass && !c.wasPass && !r.done) c.hop = 1;
+    c.wasPass = !!r.pass;
+    const lead = h > 0 && h === best && rows.length > 1;
+    c.crown.visible = r.done === 1;
+    c.anim = r.done ? 'cheer' : 'idle';
+    setFace(c, c.slipT > 0 ? 'sleep' : r.done || lead ? 'happy' : 'normal');
+    setTag(c, r.html, 'tr' + (lead ? ' lead' : '') + (n > 6 ? ' sm' : ''));
+  });
+  S.ladders.forEach((L) => { L.fs = 0; });
+  // 비스듬히 내려다본다: 트랙 전체 폭(+여유)이 화면에 맞게
+  const zc = laneZ((n - 1) / 2, n), d = fitDist(TL + 10, 0), el = 0.6;
+  setCam([0.6, Math.sin(el) * d, zc + Math.cos(el) * d], [0.6, 0.6, zc + 0.2], [0, 0.1]);
+}
 /** 시상대: top = [{t, r, s}] (1~3등), rest = [{t, r, s}] */
 Stage3D.podium = function (names, top, rest) {
-  ensure(names); S.mode = 'podium'; S.ladderG.visible = false;
+  ensure(names); S.mode = 'podium'; S.ladderG.visible = false; if (S.trackG) S.trackG.visible = false;
+  S.chars.forEach((c) => { c.track = false; if (c.baton) c.baton.visible = false; });
   S.steps.forEach((s) => { s.th = 0; s.delay = 0; });
   const used = {};
   top.forEach((x) => {
@@ -303,6 +375,7 @@ function pose(c, t, dt) {
   let a = c.anim; if (moving) a = 'run';
   const vy = c.vy || 0;
   if (c.onLadder && a !== 'cheer') a = vy > 0.25 ? 'climb' : vy < -0.25 ? 'slip' : 'hang';
+  if (c.track && c.slipT > 0) a = 'slip';                 // 🏃 피버를 맞고 뒤로 밀려남
   let bob = 0, lean = 0, aL = 0, aR = 0, zL = -0.14, zR = 0.14, lL = 0, lR = 0, hx = 0, hz = 0, sq = 1;
   const ph = c.ph, s = Math.sin, ab = Math.abs;
   if (a === 'run') { const w = t * 12 + ph; lL = s(w) * 0.95; lR = -lL; aL = -lL * 0.9; aR = lL * 0.9; bob = ab(Math.cos(w)) * 0.08; lean = 0.2; }
@@ -335,7 +408,11 @@ function frame() {
   const fade = new THREE.Color(0x9fb3c8);
   S.chars.forEach((c) => {
     const ox = c.x, oz = c.z, oy = c.y;
-    c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k);
+    if (c.track && S.mode === 'race') {
+      // 🏃 앞으로는 달리는 속도로, 뒤로(피버)는 휙
+      const d = c.tx - c.x, sp = d > 0 ? 5 : 9;
+      c.x = Math.abs(d) < sp * dt ? c.tx : c.x + Math.sign(d) * sp * dt; c.z = lerp(c.z, c.tz, k);
+    } else { c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); }
     if (c.step >= 0) c.ty = S.steps[c.step].h;
     if (c.onLadder) {
       // 사다리: 오를 때는 한 칸씩 또박또박(빠르게), 미끄러질 때는 쭉 (조금 더 빠르게)
@@ -345,7 +422,7 @@ function frame() {
     c.vy = (c.y - oy) / Math.max(dt, 1e-3);
     if (c.slipT > 0) { c.slipT -= dt; if (c.slipT <= 0 && c.face === 'sleep' && S.mode === 'race') setFace(c, 'normal'); }
     const mv = Math.hypot(c.x - ox, c.z - oz) / dt;
-    const yawT = mv > 0.9 && !c.onLadder ? Math.atan2(c.x - ox, c.z - oz) : c.tyaw;
+    const yawT = mv > 0.9 && !c.onLadder && !(c.track && S.mode === 'race') ? Math.atan2(c.x - ox, c.z - oz) : c.tyaw;
     c.yaw = lerp(c.yaw, yawT, k); c.sc = lerp(c.sc, c.tsc, k);
     c.root.position.set(c.x, c.y, c.z); c.root.rotation.y = c.yaw; c.rig.parent.scale.setScalar(c.sc); c.shadow.position.y = 0.012 / c.sc;
     pose(c, t, dt);

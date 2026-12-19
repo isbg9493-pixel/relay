@@ -1,10 +1,10 @@
-// 🪜 수학 이어달리기 — 학생(아이패드) 화면
+// 🪜 문제 이어달리기 — 학생(아이패드) 화면
 // 들어가기: 방 번호 → (각자 접속) 체크보드 명단에서 내 이름 고르기 / 이름 쓰고 모둠 고르기 · (모둠 대표) 모둠 기기 자리 잡기
 // 경기: 내 차례 = 문제 풀기(시간 안에 최대한 많이) · 아니면 잠김 → 다 풀면(자가 채점 모드) 우리 모둠 O·X 채점 → 결과
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
 import { check, isNumeric } from './check.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, streakOf } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, streakOf, stepWord } from './score.js';
 
 const app = $('#app');
 const ME = { api: null, code: '', room: null, sig: '', tick: null, view: null, frac: null };
@@ -70,15 +70,15 @@ function codeScreen(err, noFb) {
   clear(app);
   app.append(h('div', { class: 'intro' },
     h('div', { class: 'i-hero' }, art,
-      h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🪜'), '수학 이어달리기'),
-      h('p', { class: 'i-sub' }, '모둠 주자가 차례로 풀고 바통을 넘겨요. 맞힐수록 사다리 위로!')),
+      h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🪜'), '문제 이어달리기'),
+      h('p', { class: 'i-sub' }, '모둠 주자가 차례로 풀고 바통을 넘겨요. 맞힐수록 위로, 앞으로!')),
     err ? h('p', { class: 'i-err' }, err) : null,
     studentBox,
     h('ol', { class: 'i-steps' },
       h('li', {}, h('i', {}, '1'), h('b', {}, '방 번호'), h('span', {}, '선생님 TV의 4자리')),
       h('li', {}, h('i', {}, '2'), h('b', {}, '모둠 고르기'), h('span', {}, '내 이름 · 우리 모둠')),
       h('li', {}, h('i', {}, '3'), h('b', {}, '내 차례!'), h('span', {}, '정해진 초 동안 최대한')),
-      h('li', { class: 'fv' }, h('i', {}, '🔥'), h('b', {}, '피버타임'), h('span', {}, '5연속 정답이면 다른 모둠 한 칸 ⬇'))),
+      h('li', { class: 'fv' }, h('i', {}, '🔥'), h('b', {}, '피버타임'), h('span', {}, '5연속 정답이면 다른 모둠이 한 칸 뒤로'))),
     h('div', { class: 'i-teacher' }, h('span', {}, '🧑‍🏫 선생님'),
       h('a', { class: 'btn small', href: keep('host.html') }, '🖥️ 게임 열기'),
       h('a', { class: 'btn small', href: 'host.html?demo=1' }, '🤖 혼자 체험'),
@@ -147,7 +147,7 @@ function feverWatch(r, c, t) {
   if (!ME.fev || ME.fev.key !== key) { ME.fev = { key, made }; return; }
   const names = arr(r.teams);
   made.forEach((m, i) => {
-    if (m > (ME.fev.made[i] || 0) && i !== t) { toast(`🔥 ${(names[i] || {}).n || (i + 1) + '모둠'} 피버! 우리 사다리 한 칸 ⬇`, 2600); sfx.slip(); }
+    if (m > (ME.fev.made[i] || 0) && i !== t) { toast(`🔥 ${(names[i] || {}).n || (i + 1) + '모둠'} 피버! 우리 모둠 ${stepWord(c)}`, 2600); sfx.slip(); }
   });
   ME.fev.made = made;
 }
@@ -160,7 +160,7 @@ function teamHead(r, t, extra) {
 /* ================= 들어가기 ================= */
 function joinView(r) {
   const c = cfgOf(r), teams = arr(r.teams), n = teams.length, uid = ME.api.uid, api = ME.api;
-  const el = h('div', { class: 'join' }, h('h1', { class: 'logo' }, '🪜 수학 이어달리기'));
+  const el = h('div', { class: 'join' }, h('h1', { class: 'logo' }, '🪜 문제 이어달리기'));
   if (c.mode === 'rep') {
     el.append(h('p', { class: 'lead' }, '📱 이 아이패드는 우리 모둠 대표 기기예요. 모둠을 골라요.'),
       h('div', { class: 'team-grid' }, teams.map((t, i) => {
@@ -232,7 +232,7 @@ function rulesCard(r) {
     h('li', {}, `한 사람이 ${c.sec}초 동안 문제를 풀고 다음 친구에게 바통을 넘겨요.`),
     h('li', {}, c.mode === 'rep' ? '시간이 다 되면 "바통 터치!" — 아이패드를 다음 친구에게 넘겨요.' : '내 차례가 아니면 화면이 잠겨요. 친구를 응원해요!'),
     h('li', {}, `모든 문제를 다 풀면 끝! 먼저 끝낸 모둠은 시간 가점 (1등 +${c.tb}).`),
-    c.sg ? h('li', {}, `🧐 다 풀면 우리 모둠이 스스로 O·X 채점! 실제와 맞으면 +${c.sOk}, 다르면 −${c.sBad}.`) : h('li', {}, '정답률이 오르면 우리 캐릭터가 사다리를 올라가요! 🪜')));
+    c.sg ? h('li', {}, `🧐 다 풀면 우리 모둠이 스스로 O·X 채점! 실제와 맞으면 +${c.sOk}, 다르면 −${c.sBad}.`) : h('li', {}, c.stage === 'track' ? '맞힐수록 우리 캐릭터가 도착선을 향해 달려요! 🏃' : '정답률이 오르면 우리 캐릭터가 사다리를 올라가요! 🪜')));
 }
 
 /* ================= 내 차례: 문제 풀기 ================= */
@@ -314,7 +314,7 @@ function runView(r, t) {
     if (!res.committed) { busy = false; return; }
     const sk = ok && after && feverOn(c) ? streakOf(after, c.fvN).streak : 0;
     if (sk && sk % c.fvN === 0) {   // 🔥 피버!
-      flash.className = 'flash on fv'; flash.innerHTML = `🔥<b>${sk}연속 정답!</b><small>다른 모둠 모두 사다리 한 칸 ⬇</small>`;
+      flash.className = 'flash on fv'; flash.innerHTML = `🔥<b>${sk}연속 정답!</b><small>다른 모둠 모두 ${stepWord(c)}</small>`;
       sfx.fanfare(); confetti(); setTimeout(() => { flash.className = 'flash'; }, 1600);
     } else if (!c.sg) { flash.className = 'flash on ' + (ok ? 'ok' : 'no'); flash.innerHTML = ok ? (sk >= 2 ? `⭕<small>🔥 ${sk}연속!</small>` : '⭕') : '❌<small>정답: ' + esc(q.a) + '</small>'; (ok ? sfx.ok : sfx.no)(); setTimeout(() => { flash.className = 'flash'; }, ok ? 450 : 1100); }
     else sfx.climb();
