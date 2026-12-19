@@ -25,8 +25,26 @@ export function stats(t, N) {
   return { done, ok, acc: done ? ok / done : 0, N, fin: !!(t && t.done) };
 }
 
-// 🔥 피버가 켜져 있나 (자가 채점 모드에서는 정답 여부가 새므로 끔)
-export const feverOn = cfg => !!(cfg && cfg.fv && !cfg.sg);
+// 🔥 피버가 켜져 있나 — 점수에는 늘 들어간다(자가 채점 모드도: 마지막 '채점 공개 쇼'에서 터짐)
+export const feverOn = cfg => !!(cfg && cfg.fv);
+// 경기 중에 화면에 보여도 되나 (자가 채점 모드는 정답 여부가 새므로 경기 중엔 숨김)
+export const feverLive = cfg => !!(cfg && cfg.fv && !cfg.sg);
+// 🎬 채점 공개 쇼: 모둠마다 앞에서 k 문제까지만 보이게 자른 run (답 a·우리 채점 g)
+export function cutRun(run, k) {
+  const T = teamsOf(run).map(t => {
+    const a = {}, g = {}, A = ansOf(t), G = (t && t.g) || {};
+    for (const p in A) if (+p < k) a[p] = A[p];
+    for (const p in G) if (+p < k) g[p] = G[p];
+    return Object.assign({}, t, { a, g });
+  });
+  return Object.assign({}, run, { T });
+}
+// 자가 채점 판단 점수 (보이는 답만): 맞은 판단 +sOk, 틀린 판단 −sBad
+export function selfPts(t, cfg) {
+  const G = (t && t.g) || {}, A = ansOf(t); let m = 0, w = 0;
+  for (const k in A) { if (G[k] == null) continue; if (!!G[k] === !!A[k].ok) m++; else w++; }
+  return { m, w, pts: m * cfg.sOk - w * cfg.sBad };
+}
 // 이 모둠의 연속 정답 기록: { streak: 지금 연속, fev: [{pos, n(연속 수), at}] 피버가 터진 때 }
 export function streakOf(t, every) {
   const A = ansOf(t), keys = Object.keys(A).map(Number).sort((a, b) => a - b), k = Math.max(2, every || 5);

@@ -4,7 +4,7 @@
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
 import { check, isNumeric } from './check.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, streakOf, stepWord } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, feverLive, streakOf, stepWord } from './score.js';
 
 const app = $('#app');
 const ME = { api: null, code: '', room: null, sig: '', tick: null, view: null, frac: null };
@@ -142,7 +142,7 @@ function render() {
 }
 /* 🔥 다른 모둠 피버로 우리 사다리가 내려가면 알려 준다 (우리 모둠 피버는 내 화면이 따로 축하) */
 function feverWatch(r, c, t) {
-  if (r.status !== 'play' || !feverOn(c) || !r.run) { ME.fev = null; return; }
+  if (r.status !== 'play' || !feverLive(c) || !r.run) { ME.fev = null; return; }
   const made = feverAll(r.run, c).map(x => x.made), key = r.run.at;
   if (!ME.fev || ME.fev.key !== key) { ME.fev = { key, made }; return; }
   const names = arr(r.teams);
@@ -256,7 +256,7 @@ function runView(r, t) {
     if (!T) return;
     const N = arr(room.qs).length, mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
     who.textContent = c.mode === 'rep' ? `🏃 지금 주자: ${runner.n || ''}` : '🏃 내 차례! 최대한 많이 풀어요';
-    const sk = feverOn(c) ? streakOf(T, c.fvN).streak : 0;
+    const sk = feverLive(c) ? streakOf(T, c.fvN).streak : 0;
     prog.textContent = `${T.pos}/${N}` + (sk >= 2 ? ` 🔥${sk}` : '');
     if (T.pos === pos) return;
     pos = T.pos; busy = false;
@@ -312,7 +312,7 @@ function runView(r, t) {
       return cur;
     }).catch(() => ({ committed: false }));
     if (!res.committed) { busy = false; return; }
-    const sk = ok && after && feverOn(c) ? streakOf(after, c.fvN).streak : 0;
+    const sk = ok && after && feverLive(c) ? streakOf(after, c.fvN).streak : 0;
     if (sk && sk % c.fvN === 0) {   // 🔥 피버!
       flash.className = 'flash on fv'; flash.innerHTML = `🔥<b>${sk}연속 정답!</b><small>다른 모둠 모두 ${stepWord(c)}</small>`;
       sfx.fanfare(); confetti(); setTimeout(() => { flash.className = 'flash'; }, 1600);
@@ -384,7 +384,7 @@ function gradeView(r, t) {
 /* ================= 다 풀었음 · 기다리기 ================= */
 function finView(r, t) {
   const fo = finishOrder(r.run), k = fo.indexOf(t) + 1, c = cfgOf(r);
-  const el = h('div', { class: 'fin' }, teamHead(r, t), msgEl(k === 1 ? '🥇' : '🏁', `${k}번째로 완주!`, c.sg ? '채점도 끝! 다른 모둠을 기다려요.' : '다른 모둠을 응원하며 기다려요.'));
+  const el = h('div', { class: 'fin' }, teamHead(r, t), msgEl(k === 1 ? '🥇' : '🏁', `${k}번째로 완주!`, c.sg ? '채점도 끝! 모두 끝나면 📺 TV에서 채점 공개 쇼가 열려요.' : '다른 모둠을 응원하며 기다려요.'));
   return { el, after: () => { sfx.done(); if (k === 1) confetti(); } };
 }
 
