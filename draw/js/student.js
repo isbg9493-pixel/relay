@@ -49,16 +49,20 @@ function codeScreen(err, noFb) {
     ? h('div', { class: 'i-card nofb' }, h('div', { class: 'i-qr' }, '📷'), h('div', {}, h('b', {}, '선생님 화면의 QR을 찍어서 들어와요'), h('p', {}, '방 번호는 QR로 한 번 들어온 기기에서 쓸 수 있어요.')))
     : h('div', { class: 'i-card' }, h('div', { class: 'i-lb' }, '방 번호'), h('label', { class: 'pin' }, cells, inp), goBtn);
   clear(app);
-  app.append(h('div', { class: 'intro' },
-    h('div', { class: 'i-hero' }, art, h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🎨'), '이어그리기'),
-      h('p', { class: 'i-sub' }, '1번만 제시어를 알아요. 이어 그린 그림을 보고 마지막 친구가 맞혀요!')),
-    h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'draw') }, '← 다른 놀이 고르기'),
-    err ? h('p', { class: 'i-err' }, err) : null, box,
-    h('ol', { class: 'i-steps' },
-      h('li', {}, h('i', {}, '1'), h('b', {}, '제시어 보고'), h('span', {}, '1번 친구만 몰래')),
-      h('li', {}, h('i', {}, '2'), h('b', {}, '이어 그리기'), h('span', {}, '앞 그림만 보고 이어서')),
-      h('li', {}, h('i', {}, '3'), h('b', {}, '맞히기!'), h('span', {}, '마지막 친구가 정답을')),
-      h('li', { class: 'fv' }, h('i', {}, '🚫'), h('b', {}, '글자 금지'), h('span', {}, '글자·숫자는 쓰면 안 돼요')))));
+  // 넓은 화면: 왼쪽 = 그림·제목·하는 법 / 오른쪽 = 방 번호 · 좁은 화면: 제목 → 방 번호 → 하는 법 (css .intro.code)
+  app.append(h('div', { class: 'intro code' },
+    h('div', { class: 'i-left' },
+      h('div', { class: 'i-hero' }, art, h('h1', { class: 'i-title' }, h('span', { class: 'i-badge' }, '🎨'), '이어그리기'),
+        h('p', { class: 'i-sub' }, '1번만 제시어를 알아요. 이어 그린 그림을 보고 마지막 친구가 맞혀요!')),
+      h('div', { class: 'i-how' }, h('h3', {}, '🎲 이렇게 놀아요'),
+        h('ol', { class: 'i-steps' },
+          h('li', {}, h('i', {}, '1'), h('b', {}, '제시어 보고'), h('span', {}, '1번 친구만 몰래')),
+          h('li', {}, h('i', {}, '2'), h('b', {}, '이어 그리기'), h('span', {}, '앞 그림만 보고 이어서')),
+          h('li', {}, h('i', {}, '3'), h('b', {}, '맞히기!'), h('span', {}, '마지막 친구가 정답을')),
+          h('li', { class: 'fv' }, h('i', {}, '🚫'), h('b', {}, '글자 금지'), h('span', {}, '글자·숫자는 쓰면 안 돼요'))))),
+    h('div', { class: 'i-right' },
+      h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'draw') }, '← 다른 놀이 고르기'),
+      err ? h('p', { class: 'i-err' }, err) : null, box)));
   if (!noFb && !matchMedia('(pointer:coarse)').matches) setTimeout(() => inp.focus(), 60);
 }
 let unsub = null;

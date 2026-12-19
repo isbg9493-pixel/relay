@@ -138,3 +138,47 @@
 .i-teacher > span { font-weight: 900; color: var(--sub); margin-right: 4px; }
 .i-teacher a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 560px) { .i-steps { grid-template-columns: repeat(2, 1fr); } }
+
+/* ===== 방 번호 화면 배치 (2026-12-19) =====
+   넓은 화면(아이패드 가로·PC): 왼쪽 = 그림·제목·하는 법, 오른쪽 = 방 번호 카드(화면 가운데, 스크롤 없이 바로)
+   좁은 화면(폰·아이패드 세로): 뒤로 → 작은 그림·제목 → 방 번호 카드 → 하는 법 (할 일이 먼저, 설명은 그다음) */
+.intro.code { width: min(1080px, 100%); margin: 0 auto; }
+.intro.code .i-left, .intro.code .i-right { display: contents; }
+.intro.code .i-back { order: 0; }
+.intro.code .i-hero { order: 1; }
+.intro.code .i-err { order: 2; }
+.intro.code .i-card { order: 3; }
+.intro.code .i-how { order: 4; width: min(760px, 100%); }
+.intro.code .i-teacher { order: 5; }
+.i-how h3 { font-size: 1.15rem; margin: 4px 0 8px; text-align: center; color: var(--sub); }
+.intro.code .i-back { justify-self: start; }
+/* 좁은 화면: 그림을 줄여 방 번호 칸이 첫 화면 안에 */
+.intro.code .i-art svg { max-height: 24vh; }
+
+@media (min-width: 820px) and (min-aspect-ratio: 1/1) {
+  .intro.code { grid-template-columns: minmax(0, 1fr) minmax(380px, 1fr); align-items: center; column-gap: 40px; row-gap: 10px; min-height: calc(100dvh - 40px); padding: 10px 0; }
+  .intro.code .i-left, .intro.code .i-right { display: grid; gap: 14px; }
+  .intro.code .i-left, .intro.code .i-right { justify-self: stretch; }
+  .intro.code .i-left { justify-items: center; }
+  .intro.code .i-title { font-size: clamp(2.2rem, 3.8vw, 3.2rem); white-space: nowrap; }
+  .intro.code .i-right { align-content: center; justify-items: stretch; }
+  .intro.code .i-right .i-card { width: 100%; padding: 24px 24px 26px; }
+  .intro.code .i-right .i-card .pin-c { font-size: 2.6rem; }
+  .intro.code .i-art svg { max-height: 30vh; }
+  .intro.code .i-hero { width: 100%; }
+  .intro.code .i-teacher { grid-column: 1 / -1; }
+  /* 하는 법: 세로 타임라인(번호를 선으로 이음) */
+  .intro.code .i-how { width: 100%; }
+  .intro.code .i-how h3 { text-align: left; }
+  .intro.code .i-steps { grid-template-columns: 1fr; gap: 8px; position: relative; }
+  .intro.code .i-steps::before { content: ''; position: absolute; left: 27px; top: 22px; bottom: 22px; width: 3px; background: var(--ink); opacity: .18; border-radius: 2px; }
+  .intro.code .i-steps li { position: relative; grid-template-columns: 38px auto 1fr; justify-items: start; align-items: center; text-align: left; column-gap: 12px; padding: 8px 14px 8px 10px; }
+  .intro.code .i-steps span { font-size: .95rem; }
+}
+/* 폰: 하는 법은 2×2 작게 */
+@media (max-width: 560px) {
+  .intro.code .i-art svg { max-height: 20vh; }
+  .intro.code .i-title { font-size: 2.2rem; margin-top: 4px; }
+  .intro.code .i-sub { font-size: .95rem; }
+  .intro.code .i-steps li { padding: 8px 6px; }
+}
