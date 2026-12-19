@@ -2,12 +2,14 @@
 //   🔢 수학 드릴  : wonri-engine(원리 원정대 엔진) 단원 드릴 생성기 — 숫자는 엔진이 날마다 새로 만든다
 //   📖 어휘 빈칸  : data/vocab.js (초1~6)
 //   🏛 사회·역사  : data/social.js (초3~6)
+//   🧠 상식 퀴즈  : data/quiz.js (이어말하기 한 글자씩과 같은 문제)
 //   🔔 골든벨 문제 : 골든벨 문제은행을 함께 씀 — 기본 문제(../goldenbell/data/questions.js) + 골든벨 진행 화면에서 선생님이 올린 문제
 //                   (골든벨 Firebase 의 practice/{custom, alts} 사본 — 골든벨 [📚 문제은행] '혼자 연습에 내 문제도 열기'가 켜져 있을 때)
 //   ✏️ 내 문제    : 선생님이 만든 세트(이 기기 localStorage)
 // 모든 문제는 같은 '표준 모양'으로 바뀐다: { t: 문제 HTML, a: 정답, x?: 인정 답안[], o?: 보기[], v?: 그림 HTML, h?: 초성 힌트, k: 'm'|'v'|'s'|'g'|'c'|'ox', u: 단원 이름 }
 import { VOCAB } from './data/vocab.js';
 import { SOCIAL } from './data/social.js';
+import { QUIZ_SETS } from './data/quiz.js';
 import { shuffle, esc, store } from './util.js';
 import { configFromCode } from './fb.js';
 import { normText, chosung } from './check.js';
@@ -16,6 +18,7 @@ export const SUBJECTS = [
   { id: 'math', icon: '🔢', name: '수학 드릴', grades: [1, 2, 3, 4, 5, 6], note: '원리 원정대 엔진 단원 드릴 · 할 때마다 새 숫자' },
   { id: 'voca', icon: '📖', name: '어휘 빈칸', grades: [1, 2, 3, 4, 5, 6], note: '뜻을 읽고 빈칸에 알맞은 낱말 쓰기' },
   { id: 'soc', icon: '🏛', name: '사회·역사', grades: [3, 4, 5, 6], note: '단답형 · 5학년 2학기 역사는 🔔 골든벨 문제 칸에' },
+  { id: 'quiz', icon: '🧠', name: '상식 퀴즈', grades: [], note: '음식·나라·역사·과학·수학·우리말·사자성어·예체능·영어 — 이어말하기와 같은 문제' },
   { id: 'gb', icon: '🔔', name: '골든벨 문제', grades: [], note: '골든벨 문제은행 그대로 — 기본 문제 + 골든벨에서 선생님이 올린 문제' },
   { id: 'my', icon: '✏️', name: '내 문제', grades: [], note: '직접 만든 세트 (엑셀 두 칸 붙여넣기)' },
 ];
@@ -136,6 +139,7 @@ export async function listUnits(subject, grade) {
   if (subject === 'soc') {
     return (SOCIAL[grade] || []).map(s => ({ id: 's:' + grade + ':' + s.id, term: s.term, name: s.name, n: s.items.length }));
   }
+  if (subject === 'quiz') return QUIZ_SETS.map(st => ({ id: 'q:' + st.id, term: '🧠 상식 퀴즈', name: `${st.icon} ${st.name}`, n: st.items.length, pl: `상식 퀴즈 ${st.name}` }));
   if (subject === 'gb') {
     // 과목·분류(묶음) → 소단원(단원) → 차시(조각). term = 묶음 이름(문자)
     const rows = await goldenbell(), G = {};
@@ -145,7 +149,7 @@ export async function listUnits(subject, grade) {
       Object.keys(G[gk]).sort(cmpKo).forEach(sub => {
         const u = G[gk][sub], base = 'b:' + enc(gk) + '|' + enc(sub), name = gbSubName(u.x);
         const parts = Object.keys(u.les).sort(cmpKo).map(les => ({ id: base + '|' + enc(les), name: les || '(차시 없음)', n: u.les[les] }));
-        out.push({ id: base, term: gk, name, n: parts.reduce((a, p) => a + p.n, 0), parts: parts.length > 1 ? parts : [], pl: `${gk} ${name}` });
+        out.push({ id: base, term: '🔔 ' + gk, name, n: parts.reduce((a, p) => a + p.n, 0), parts: parts.length > 1 ? parts : [], pl: `${gk} ${name}` });
       });
     });
     return out;
@@ -200,6 +204,10 @@ export async function build(sel, n) {
       const poolAns = rows.filter(r => r.gk === gk && r.sub === sub && r.type === '단답').map(r => r.a);
       const un = mine[0] ? `${gbSubName(mine[0])}${les ? ' ' + les : ''}` : sub;
       srcs.push({ cap: mine.length, take: k => mine.splice(0, k).map(r => fromGB(r, poolAns, un)) });
+    } else if (kind === 'q') {
+      const st = QUIZ_SETS.find(x => x.id === id.slice(2)); if (!st) continue;
+      const pool = st.items.map(x => x.a), its = shuffle(st.items);
+      srcs.push({ cap: its.length, take: k => its.splice(0, k).map(it => fromItem(it, pool, 'c', `상식 퀴즈 ${st.name}`)) });
     } else if (kind === 'c') {
       const set = mySets().find(s => s.id === id.slice(2)); if (!set) continue;
       const pool = set.items.map(x => x.a), its = shuffle(set.items);

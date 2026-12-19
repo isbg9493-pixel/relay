@@ -179,7 +179,7 @@ function lobbyScreen() {
     const loose = Object.entries(players).filter(([, p]) => p.t == null || p.t < 0 || p.t >= n);
     if (loose.length && c.mode === 'each') teamsBox.append(h('div', { class: 'hint' }, '모둠을 고르는 중: ' + loose.map(([, p]) => p.n).join(', ')));
   }
-  H.draw = () => { drawRules(); drawTeams(); if (!topicBox.contains(document.activeElement)) drawTopics(); };
+  H.draw = () => { drawRules(); drawTeams(); if (!(topicBox.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA')) drawTopics(); };   // 칩을 누른 뒤에도 다시 그림(예전엔 누른 칩에 초점이 남아 안 바뀌었다) — 직접 쓰는 중일 때만 건너뜀
   H.draw();
   if (isDemo() && !Object.keys(H.room.players || {}).length) DEMO.addBots(api, code, H.room);
 

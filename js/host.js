@@ -93,6 +93,7 @@ async function pickScreen() {
       };
       return;
     }
+    if (s.id === 'quiz') { grades.append(h('span', { class: 'hint' }, s.note)); return; }
     if (!s.grades.length) { grades.append(h('button', { class: 'btn small', onclick: setsEditor }, '✏️ 내 문제 세트 만들기·고치기')); return; }
     s.grades.forEach(g => grades.append(h('button', { class: 'chip' + (H.grade === g ? ' on' : ''), onclick: () => { H.grade = g; drawGrades(); drawUnits(); } }, g + '학년')));
     grades.append(h('span', { class: 'hint' }, s.note));
@@ -106,7 +107,7 @@ async function pickScreen() {
     if (!list.length) { units.append(h('p', { class: 'hint' }, H.subj === 'my' ? '아직 만든 세트가 없어요. 위 단추로 만들어 보세요.' : '이 학년 문제는 아직 없어요.')); return; }
     const terms = [...new Set(list.map(u => u.term))];
     for (const term of terms) {
-      const box = h('div', { class: 'term' }, h('h4', {}, typeof term === 'string' ? '🔔 ' + term : term ? term + '학기' : '내 세트',
+      const box = h('div', { class: 'term' }, h('h4', {}, typeof term === 'string' ? term : term ? term + '학기' : '내 세트',
         h('button', { class: 'link', onclick: () => { list.filter(u => u.term === term).forEach(u => addSel(u.id, label(u))); drawUnits(); drawBasket(); } }, '모두 고르기')));
       list.filter(u => u.term === term).forEach(u => {
         const on = H.sel.includes(u.id);
