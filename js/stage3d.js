@@ -16,8 +16,8 @@
 const CDN = [new URL('../vendor/three.module.min.js', import.meta.url).href, 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js', 'https://unpkg.com/three@0.170.0/build/three.module.js'];
 const Stage3D = (window.Stage3D = { on: false });
 let THREE, renderer, scene, camera, clock, tagLayer, GRAD, G = {};
-const LH = 9;                      // 사다리 높이 (10칸)
-const TL = 24, LW = 2.3;           // 🏃 트랙 길이(출발 −12 → 도착 +12)·레인 폭
+const LH = 15, RG = 20;            // 사다리 높이·가로대 수 (2026-12-19 밤: 9·10칸 → 15·20칸, 더 길게)
+const TL = 40, LW = 2.3;           // 🏃 트랙 길이(출발 −12 → 도착 +12)·레인 폭
 const S = { stage: 'ladder', trackG: null, lanes: [], n: 0, names: [], chars: [], ladders: [], mode: '', steps: [], ladderG: null, sp: 2.6, board: null, boardTitle: '',
   cam: { p: [0, 5, 22], l: [0, 4.5, 0], tp: [0, 5, 22], tl: [0, 4.5, 0] }, shift: [0, 0], tshift: [0, 0], t: 0 };
 
@@ -100,7 +100,7 @@ function buildLadders(n) {
     const x = (i - (n - 1) / 2) * sp, L = new THREE.Group(); L.position.x = x;
     L.add(mesh(rail, wood, -0.56, (LH + 0.9) / 2, 0), mesh(rail, wood, 0.56, (LH + 0.9) / 2, 0));
     const rm = toon(teamCol(i, n));
-    for (let k = 1; k <= 10; k++) L.add(mesh(rung, k % 5 === 0 ? toon(0xffffff) : rm, 0, LH * k / 10, 0));
+    for (let k = 1; k <= RG; k++) L.add(mesh(rung, k % 5 === 0 ? toon(0xffffff) : rm, 0, LH * k / RG, 0));
     // 꼭대기 발판 + 종 + 완주 깃발
     L.add(mesh(new THREE.BoxGeometry(1.7, 0.18, 1.0), toon(0xf5f7ff), 0, LH + 0.95, -0.1));
     const bell = new THREE.Group(); bell.position.set(0.45, LH + 1.95, -0.25);
@@ -289,14 +289,14 @@ function fitDist(w, hgt) { return Math.max(hgt / 2 / TAN, w / 2 / TAN / camera.a
 
 /* ---------- 화면별 ---------- */
 Stage3D.idle = function () {
-  S.mode = 'idle'; hideSteps(); showStage(S.stage);
+  S.racing = false; S.mode = 'idle'; hideSteps(); showStage(S.stage);
   S.chars.forEach((c) => { c.tagOn = false; c.tx = c.ladderX != null ? c.ladderX : c.tx; c.tz = 1.2; c.ty = 0; c.onLadder = false; c.tdim = 0.4; c.anim = 'idle'; c.step = -1; });
   const W = Math.max(1, S.n) * S.sp + 3;
   setCam([0, LH * 0.6, fitDist(W, LH + 5) + 2], [0, LH * 0.5, 0]);
 };
 /** 대기실: 사다리 앞에 서서, 친구가 들어온 모둠은 손을 흔들고 아직인 모둠은 어둡게 졸고 있다. subs = [[{n, on}]] 모둠원 이름표 */
 Stage3D.lobby = function (names, on, subs, stage) {
-  ensure(names); const n = S.n, enter = S.mode !== 'lobby'; S.mode = 'lobby'; hideSteps(); showStage(stage || S.stage);
+  ensure(names); S.racing = false; const n = S.n, enter = S.mode !== 'lobby'; S.mode = 'lobby'; hideSteps(); showStage(stage || S.stage);
   S.chars.forEach((c, i) => {
     const o = !!on[i];
     c.tx = S.ladders[i].x; c.tz = 1.25; c.ty = 0; c.onLadder = false; c.step = -1; c.tyaw = 0; c.tsc = Math.min(1.3, S.sp / 2.2); c.crown.visible = false;
@@ -330,7 +330,8 @@ Stage3D.race = function (rows, meta) {
     setTag(c, r.html, (lead ? 'lead' : '') + (S.n > 6 ? ' sm' : ''));
   });
   const W = S.n * S.sp + 3.6;
-  setCam([0, LH * 0.62, fitDist(W, LH + 9.6) + 1.2], [0, LH * 0.6, 0], [0, 0.03]);
+  S.wide = { p: [0, LH * 0.62, fitDist(W, LH + 9.6) + 1.2], l: [0, LH * 0.6, 0], s: [0, 0.03] };
+  direct(rows);
 };
 /** 🏃 트랙: h 만큼 출발선 → 도착선. 다 풀면 도착선 너머에서 응원, 바통 터치 중이면 제자리 콩콩 */
 function raceTrack(rows) {
@@ -351,12 +352,67 @@ function raceTrack(rows) {
   });
   S.ladders.forEach((L) => { L.fs = 0; });
   // 비스듬히 내려다본다: 트랙 전체 폭(+여유)이 화면에 맞게
-  const zc = laneZ((n - 1) / 2, n), d = fitDist(TL + 10, 0), el = 0.6;
-  setCam([0.6, Math.sin(el) * d, zc + Math.cos(el) * d], [0.6, 0.6, zc + 0.2], [0, 0.1]);
+  const zc = laneZ((n - 1) / 2, n), d = fitDist(TL + 5, 0), el = 0.42;
+  S.wide = { p: [0.6, Math.sin(el) * d, zc + Math.cos(el) * d], l: [0.6, 0.4, zc - 0.6], s: [0, 0.14] };
+  direct(rows);
+}
+
+/* ---------- 🎥 중계 감독: 경기 중 구도를 바꿔 가며 박진감 있게 ----------
+   돌아가는 순서: 무리 따라가기(chase) → 1등 가까이(hero) → 전체(wide) → 낮은 앵글(low) …
+   사건이 생기면 끊고 바로 붙는다: 1등이 바뀜·완주(부드럽게) / 피버(Stage3D.cue — 딱 자르고 화면 흔들림) */
+const ROT = [['wide', 4.5], ['chase', 6.5], ['hero', 4], ['low', 4.5], ['chase', 6], ['wide', 4]];
+function direct(rows) {
+  const D = S.dir || (S.dir = { k: -1, shot: 'wide', until: S.t + 5, focus: 0, lead: -1, cool: 0, done: [] });
+  if (S.racing !== true) { S.racing = true; D.k = 0; D.shot = 'wide'; D.until = S.t + 4.5; D.lead = -1; D.done = rows.map((r) => r.done || 0); }
+  // 1등(다 풀지 않은 모둠 중 가장 높은/먼) 바뀜 → 그 모둠에 붙기
+  let lead = -1, best = 0.02;
+  rows.forEach((r, i) => { if (!r.done && (r.h || 0) > best) { best = r.h; lead = i; } });
+  if (lead >= 0 && D.lead >= 0 && lead !== D.lead && S.t > D.cool) shot('hero', lead, 3.2, false, `⚡ 역전! ${S.names[lead] || ''} 1등!`);
+  if (lead >= 0) D.lead = lead;
+  rows.forEach((r, i) => { if (r.done && !D.done[i]) { D.done[i] = r.done; if (S.t > D.cool) shot('hero', i, 3, false); } });
+}
+function shot(kind, i, sec, cut, label) {
+  const D = S.dir; if (!D) return;
+  D.shot = kind; D.focus = i; D.until = S.t + sec; D.cool = S.t + sec + 2.5; D.after = null;
+  if (cut) S.cut = true;
+  if (label) window.dispatchEvent(new CustomEvent('s3cue', { detail: { text: label, i } }));   // host.js 가 자막으로 띄움
+}
+/** host.js 가 부름: 피버가 터지면 피버 낸 모둠에 딱 붙었다가 → 전체로 빠져 다른 모둠이 미끄러지는 걸 보여 준다 */
+Stage3D.cue = function (kind, i) {
+  if (!S.dir || S.mode !== 'race') return;
+  if (kind === 'fever') { shot('hero', i, 2.2, true); S.dir.after = 'wide'; S.shake = 0.7; }
+};
+function nextShot() {
+  const D = S.dir;
+  if (D.after) { D.shot = D.after; D.after = null; D.until = S.t + 3; return; }
+  D.k = (D.k + 1) % ROT.length; D.shot = ROT[D.k][0]; D.until = S.t + ROT[D.k][1];
+  if (D.shot === 'hero') D.focus = D.lead >= 0 ? D.lead : 0;
+}
+function aim() {   // 지금 구도의 카메라 위치·바라보는 곳 (캐릭터를 따라가므로 매 프레임)
+  const D = S.dir, W0 = S.wide; if (!D || !W0) return null;
+  if (S.t > D.until) nextShot();
+  const live = S.chars.filter((c) => c.root.visible);
+  if (!live.length || (D.shot === 'wide' && S.stage !== 'track')) return W0;
+  const c = S.chars[Math.min(D.focus, S.chars.length - 1)];
+  if (S.stage === 'track') {
+    const n = S.n, zc = laneZ((n - 1) / 2, n), dz = n * LW;
+    const xs = live.map((q) => q.x), mx = xs.reduce((a, b) => a + b, 0) / xs.length, lo = Math.min(...xs), hi = Math.max(...xs);
+    if (D.shot === 'wide') {   // 꼴찌부터 도착선까지 한 화면에 — 남은 거리가 보인다 (모두 가까워질수록 커짐)
+      const a0 = Math.min(lo, TL / 2 - 12) - 3, a1 = TL / 2 + 4, cx = (a0 + a1) / 2, d = Math.max(fitDist(a1 - a0, 0), dz * 2);
+      return { p: [cx, d * 0.5, zc + d * 0.86], l: [cx, 0.4, zc - 0.4], s: [0, 0.1] };
+    }
+    if (D.shot === 'chase') { const span = Math.max(10, hi - lo + 8), d = Math.max(fitDist(span, 0), dz * 1.7); return { p: [mx - 2, d * 0.42, zc + d * 0.9], l: [mx + 2.5, 0.8, zc], s: [0, 0.04] }; }
+    if (D.shot === 'hero') return { p: [c.x + 4.6, 3.4, c.z + 4.6], l: [c.x - 0.5, 1.0, c.z], s: [0, 0] };   // 앞쪽 위에서 달려오는 얼굴을 (옆 레인에 가리지 않게)
+    return { p: [Math.min(TL / 2 + 2, hi + 9), 1.3, zc + dz * 0.5 + 9], l: [mx - 2, 1.0, zc], s: [0, 0] };       // low: 앞쪽 땅바닥에서 달려오는 무리를
+  }
+  const ys = live.map((q) => q.y), my = ys.reduce((a, b) => a + b, 0) / ys.length, top = Math.max(...ys), W = S.n * S.sp + 3.6;
+  if (D.shot === 'chase') { const ly = Math.min(LH - 1, Math.max(2.4, (my + top) / 2 + 1.4)), d = fitDist(W, 7.5); return { p: [0, ly + 1.6, d], l: [0, ly, 0], s: [0, 0] }; }
+  if (D.shot === 'hero') { const side = c.x < 0 ? 1 : -1; return { p: [c.x + side * 3.2, c.y + 2.4, 7.2], l: [c.x + side * 0.6, c.y + 1.2, 0.3], s: [0, 0] }; }   // 가운데 쪽에서 비스듬히 → 옆 사다리도 함께
+  const d = fitDist(W, 0) * 0.62; return { p: [0, 0.6, d], l: [0, Math.min(LH, top + 3), 0], s: [0, -0.02] };        // low: 땅에서 올려다보기
 }
 /** 시상대: top = [{t, r, s}] (1~3등), rest = [{t, r, s}] */
 Stage3D.podium = function (names, top, rest) {
-  ensure(names); S.mode = 'podium'; S.ladderG.visible = false; if (S.trackG) S.trackG.visible = false;
+  ensure(names); S.racing = false; S.mode = 'podium'; S.ladderG.visible = false; if (S.trackG) S.trackG.visible = false;
   S.chars.forEach((c) => { c.track = false; if (c.baton) c.baton.visible = false; });
   S.steps.forEach((s) => { s.th = 0; s.delay = 0; });
   const used = {};
@@ -416,7 +472,7 @@ function frame() {
     const ox = c.x, oz = c.z, oy = c.y;
     if (c.track && S.mode === 'race') {
       // 🏃 앞으로는 달리는 속도로, 뒤로(피버)는 휙
-      const d = c.tx - c.x, sp = d > 0 ? 5 : 9;
+      const d = c.tx - c.x, sp = d > 0 ? 7 : 12;
       c.x = Math.abs(d) < sp * dt ? c.tx : c.x + Math.sign(d) * sp * dt; c.z = lerp(c.z, c.tz, k);
     } else { c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); }
     if (c.step >= 0) c.ty = S.steps[c.step].h;
@@ -434,10 +490,14 @@ function frame() {
     pose(c, t, dt);
     if (Math.abs(c.dim - c.tdim) > 0.004) { c.dim = lerp(c.dim, c.tdim, k); c.mats.forEach((m) => m.color.copy(m.userData.base).lerp(fade, c.dim)); }
   });
-  const C = S.cam; for (let i = 0; i < 3; i++) { C.p[i] = lerp(C.p[i], C.tp[i], k * 0.55); C.l[i] = lerp(C.l[i], C.tl[i], k * 0.55); }
+  if (S.mode === 'race') { const A = aim(); if (A) { S.cam.tp = A.p; S.cam.tl = A.l; S.tshift = A.s; } }
+  const C = S.cam, kc = S.mode === 'race' ? k * 0.38 : k * 0.55;   // 경기 중에는 조금 천천히 미끄러지듯 (중계 카메라처럼)
+  if (S.cut) { S.cut = false; for (let i = 0; i < 3; i++) { C.p[i] = C.tp[i]; C.l[i] = C.tl[i]; } }
+  for (let i = 0; i < 3; i++) { C.p[i] = lerp(C.p[i], C.tp[i], kc); C.l[i] = lerp(C.l[i], C.tl[i], kc); }
   S.shift[0] = lerp(S.shift[0], S.tshift[0], k * 0.55); S.shift[1] = lerp(S.shift[1], S.tshift[1], k * 0.55);
   const sway = S.mode === 'idle' ? Math.sin(t * 0.25) * 2 : Math.sin(t * 0.4) * 0.1;
-  camera.position.set(C.p[0] + sway, C.p[1], C.p[2]); camera.lookAt(C.l[0], C.l[1], C.l[2]);
+  let sx = 0, sy = 0; if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt); const a = S.shake * 0.35; sx = (Math.random() - 0.5) * a; sy = (Math.random() - 0.5) * a; }
+  camera.position.set(C.p[0] + sway + sx, C.p[1] + sy, C.p[2]); camera.lookAt(C.l[0], C.l[1], C.l[2]);
   const W = innerWidth, Hh = innerHeight; camera.setViewOffset(W, Hh, -S.shift[0] * W, -S.shift[1] * Hh, W, Hh);
   renderer.render(scene, camera);
   placeTags(W, Hh);
@@ -450,7 +510,7 @@ function placeTags(W, Hh) {
     if (!c.tagOn) { if (c.tag.style.display !== 'none') c.tag.style.display = 'none'; return; }
     if (c.foot) V.a.set(c.x, c.y - 0.03, c.z + 0.42 * c.sc).project(camera);
     else V.a.set(c.x, c.y + (1.78 + c.rig.position.y * 0.5 + (c.crown.visible ? 0.22 : 0)) * c.sc, c.z).project(camera);
-    if (V.a.z > 1) { c.tag.style.display = 'none'; return; }
+    if (V.a.z > 1 || (!still && (Math.abs(V.a.x) > 1.04 || Math.abs(V.a.y) > 1.04))) { c.tag.style.display = 'none'; return; }
     if (c.tag.style.display === 'none') c.tag.style.display = '';
     if (!c.tagW) { c.tag.style.setProperty('--lift', '0px'); c.tagW = c.tag.offsetWidth || 1; c.tagH = c.tag.offsetHeight || 1; c.lift = -1; }
     c.sx = (V.a.x * 0.5 + 0.5) * W; c.sy = (-V.a.y * 0.5 + 0.5) * Hh + (c.foot ? 5 : 0);

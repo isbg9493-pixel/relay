@@ -15,7 +15,7 @@ const cfgOf = room => Object.assign({}, DEFAULT_CFG, (room && room.cfg) || {});
 const roomPath = (p = '') => 'rooms/' + H.code + (p ? '/' + p : '');
 const S3 = () => (window.Stage3D && window.Stage3D.on ? window.Stage3D : null);
 
-function stopTimers() { H.timers.forEach(t => clearInterval(t)); H.timers = []; }
+function stopTimers() { H.timers.forEach(t => (t && t.off ? t.off() : clearInterval(t))); H.timers = []; }
 function screen(name) { stopTimers(); H.view = name; clear(app); document.body.dataset.view = name; window.scrollTo(0, 0); }
 
 /* ================= 시작 ================= */
@@ -340,6 +340,11 @@ function playScreen() {
     draw(); setTimeout(next, 2400);
   }
   const fever = h('div', { class: 'fever' }); app.append(fever);
+  // 📣 중계 자막 (3D 감독이 역전을 잡으면)
+  const cue = h('div', { class: 'cue' }); app.append(cue);
+  let cueT = 0;
+  const onCue = e => { if (H.view !== 'play') return; cue.textContent = e.detail.text; cue.className = 'cue on'; sfx.whistle(); clearTimeout(cueT); cueT = setTimeout(() => { cue.className = 'cue'; }, 2200); };
+  addEventListener('s3cue', onCue); H.timers.push({ off: () => removeEventListener('s3cue', onCue) });
   let fevSeen = null, fevTimer = 0;
   // 🔥 새 피버가 터졌는지 (처음 그릴 때는 이미 지난 것 → 소리 없이 기억만)
   function feverCheck(rows) {
@@ -351,7 +356,7 @@ function playScreen() {
       fever.style.setProperty('--c', teamColor(i, n));
       clear(fever); fever.append(h('div', { class: 'fv-in' }, h('div', { class: 'fv-t' }, '🔥 피버타임! 🔥'),
         h('div', { class: 'fv-s' }, h('b', {}, x.name), ` ${k}연속 정답!`), h('div', { class: 'fv-d' }, '다른 모둠 모두 ' + stepWord(cfgOf(H.room)))));
-      fever.className = 'fever on'; sfx.fanfare(); confetti();
+      fever.className = 'fever on'; sfx.fanfare(); confetti(); S3() && S3().cue && S3().cue('fever', i);
       clearTimeout(fevTimer); fevTimer = setTimeout(() => { fever.className = 'fever'; }, 2600);
     });
     fevSeen = made;
