@@ -78,7 +78,7 @@ function codeScreen(err, noFb) {
       h('li', {}, h('i', {}, '1'), h('b', {}, '방 번호'), h('span', {}, '선생님 TV의 4자리')),
       h('li', {}, h('i', {}, '2'), h('b', {}, '모둠 고르기'), h('span', {}, '내 이름 · 우리 모둠')),
       h('li', {}, h('i', {}, '3'), h('b', {}, '내 차례!'), h('span', {}, '정해진 초 동안 최대한')),
-      h('li', { class: 'fv' }, h('i', {}, '🔥'), h('b', {}, '피버타임'), h('span', {}, '5연속 정답이면 다른 모둠이 한 칸 뒤로'))),
+      h('li', { class: 'fv' }, h('i', {}, '🔥'), h('b', {}, '피버타임'), h('span', {}, '5연속 정답이면 다른 모둠이 반 칸 뒤로'))),
     h('div', { class: 'i-teacher' }, h('span', {}, '🧑‍🏫 선생님'),
       h('a', { class: 'btn small', href: keep('host.html') }, '🖥️ 게임 열기'),
       h('a', { class: 'btn small', href: 'host.html?demo=1' }, '🤖 혼자 체험'),

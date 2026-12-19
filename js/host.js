@@ -227,7 +227,7 @@ function lobbyScreen() {
       toggle('🔤 글 답에 초성 힌트', c.hint, v => set('hint', v)),
       toggle('🖼 수학 그림 힌트 보이기', c.pic, v => set('pic', v)),
       toggle('🧐 자가 채점 모드', c.sg, v => set('sg', v), '다 푼 뒤 모둠이 스스로 O·X 채점 → 실제와 같으면 가점, 다르면 감점. 경기 중에는 정답 여부를 보여 주지 않아요(TV = 푼 문제 수).'),
-      toggle('🔥 피버타임', c.fv && !c.sg, v => set('fv', v), c.sg ? '자가 채점 모드에서는 쓸 수 없어요(정답 여부가 드러나서).' : `한 모둠이 ${c.fvN}·${c.fvN * 2}·${c.fvN * 3}…개 연속으로 맞힐 때마다 다른 모둠 모두 ${stepWord(c)} (한 번에 −${rungPts(arr(H.room.qs).length, c.pt)}점 = 만점의 10%)`),
+      toggle('🔥 피버타임', c.fv && !c.sg, v => set('fv', v), c.sg ? '자가 채점 모드에서는 쓸 수 없어요(정답 여부가 드러나서).' : `한 모둠이 ${c.fvN}·${c.fvN * 2}·${c.fvN * 3}…개 연속으로 맞힐 때마다 다른 모둠 모두 ${stepWord(c)} (한 번에 −${rungPts(arr(H.room.qs).length, c.pt)}점 = 만점의 5%)`),
       feverOn(c) ? h('div', { class: 'score-rule' },
         stepper('피버 연속 정답', c.fvN, 3, 10, v => set('fvN', v))) : null,
       h('div', { class: 'score-rule' },
@@ -463,7 +463,7 @@ function resultScreen() {
       h('td', { class: 'tot' }, x.total)))));
   const mklBtn = r.cls ? h('button', { class: 'btn gold', onclick: mklOpen }, r.mklSent ? '💰 MKL 보냄' : '💰 MKL 주기') : null;
   app.append(head, h('div', { class: 'result' }, h('div', { class: 'panel' }, tbl,
-    h('p', { class: 'hint' }, `정답 1개 ${c.pt}점 · 먼저 다 푼 순서로 시간 가점(1등 ${c.tb})` + (c.sg ? ` · 자가 채점 판단이 맞으면 +${c.sOk}, 틀리면 −${c.sBad}` : '') + (feverOn(c) ? ` · 🔥 다른 모둠 ${c.fvN}연속 정답마다 한 칸(만점의 10%) −${rungPts(arr(r.qs).length, c.pt)}` : '')),
+    h('p', { class: 'hint' }, `정답 1개 ${c.pt}점 · 먼저 다 푼 순서로 시간 가점(1등 ${c.tb})` + (c.sg ? ` · 자가 채점 판단이 맞으면 +${c.sOk}, 틀리면 −${c.sBad}` : '') + (feverOn(c) ? ` · 🔥 다른 모둠 ${c.fvN}연속 정답마다 반 칸(만점의 5%) −${rungPts(arr(r.qs).length, c.pt)}` : '')),
     h('div', { class: 'row c' }, mklBtn,
       h('button', { class: 'btn pri', onclick: again }, '🔁 같은 모둠·새 문제로 한 판 더'),
       h('button', { class: 'btn', onclick: async () => { if (await ask('처음 화면으로 갈까요? (방이 닫혀요)')) { await api.remove(roomPath()); store('rl_host_room', null); } } }, '🏠 처음으로')))));

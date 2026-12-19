@@ -3,16 +3,17 @@
 //  시간 가점   = 문제를 다 푼 순서: 1등 cfg.tb, 2등 ⅔, 3등 ⅓ (반올림), 4등부터 0. 팀이 2개면 1등만, 3개면 1·2등만. 끝내지 못한 팀은 0
 //  자가 채점   = (cfg.sg 켰을 때) 우리 팀 O/X 판단이 실제와 같으면 +cfg.sOk, 다르면 −cfg.sBad (채점 안 한 문제는 0)
 //  🔥 피버타임 = (cfg.fv 켰고 자가 채점이 아닐 때) 한 모둠이 연속 정답 5·10·15…개를 찍을 때마다 다른 모둠 모두 사다리 한 칸(10%) ↓,
-//               한 칸 = 만점(문제 수 × 정답 점수)의 10% 를 깎는다(rungPts) → TV 사다리·트랙이 곧 점수와 같다.
+//               반 칸 = 만점(문제 수 × 정답 점수)의 5% 를 깎는다(rungPts) → TV 사다리·트랙이 곧 점수와 같다.
 //               새로 저장하는 값 없이 답 기록(a)에서 그때그때 계산한다.
 export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, stage: 'ladder', fv: true, fvN: 5 };
 export const RUNG = 0.1;
-// 사다리 한 칸(10%)에 해당하는 점수 = 만점의 10% (반올림, 적어도 1)
-export const rungPts = (N, pt) => Math.max(1, Math.round((N || 0) * (pt || 0) * RUNG));
+export const FEVER = 0.05;   // 🔥 피버 한 번 = 반 칸(만점의 5%) — 2026-12-19 한 칸은 너무 세서 반 칸으로
+// 피버 한 번에 깎이는 점수 = 만점의 5% (반올림, 적어도 1) — TV 에서는 사다리 반 칸
+export const rungPts = (N, pt) => Math.max(1, Math.round((N || 0) * (pt || 0) * FEVER));
 // 경기 중 TV 점수(사다리·트랙 높이와 같은 값): 맞힌 점수 − 피버로 깎인 점수 (시간 가점·자가 채점은 끝에 더함)
 export const livePts = (ok, drop, N, pt) => Math.max(0, ok * pt - drop * rungPts(N, pt));   // 사다리 한 칸 = 높이의 10% (🏃 트랙 무대에서는 한 걸음 = 거리의 10%)
 // 무대 이름에 맞춘 '한 칸' 낱말
-export const stepWord = cfg => (cfg && cfg.stage === 'track' ? '한 걸음 뒤로 ⬅' : '사다리 한 칸 ⬇');
+export const stepWord = cfg => (cfg && cfg.stage === 'track' ? '반 걸음 뒤로 ⬅' : '사다리 반 칸 ⬇');
 
 const arr = v => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort((a, b) => a - b).map(k => v[k]) : []);
 export const teamsOf = run => arr(run && run.T);
