@@ -24,9 +24,47 @@
         }
       }
     },
+    "draw": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)",
+        "players": {
+          "$uid": {
+            ".write": "auth != null && ($uid === auth.uid || root.child('draw/' + $code + '/hostUid').val() === auth.uid)",
+            ".validate": "!newData.exists() || (newData.child('n').isString() && newData.child('n').val().length <= 12)"
+          }
+        },
+        "seats": {
+          "$t": {
+            ".write": "auth != null && root.child('draw/' + $code).exists() && (!data.exists() || data.child('uid').val() === auth.uid || data.child('on').val() === false || root.child('draw/' + $code + '/hostUid').val() === auth.uid)"
+          }
+        },
+        "run": {
+          "T": {
+            "$t": {
+              ".write": "auth != null && root.child('draw/' + $code + '/status').val() === 'play'"
+            }
+          }
+        }
+      }
+    },
+    "drawS": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('draw/' + $code + '/hostUid').val() === auth.uid",
+        "$r": {
+          "$t": {
+            "$k": {
+              ".write": "auth != null && root.child('draw/' + $code + '/status').val() === 'play' && (!data.exists() || !newData.exists())",
+              ".validate": "!newData.exists() || (newData.child('p').isString() && newData.child('p').val().length <= 9000 && newData.child('c').isString() && newData.child('w').isNumber())"
+            }
+          }
+        }
+      }
+    },
     "_rv": {
       "$v": {
-        ".read": "$v === 'r20261219a'",
+        ".read": "$v === 'r20261219b'",
         ".write": false
       }
     }
