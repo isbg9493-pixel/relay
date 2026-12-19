@@ -509,11 +509,12 @@ function pace(c, cur, T, dt, o) {
   const ahead = cur - T; let nx, v;
   if (ahead > o.cap) {   // 너무 앞 → 되돌아감
     nx = o.back ? Math.max(T, cur - o.back * dt) : lerp(cur, T + o.cap * 0.5, 1 - Math.pow(0.15, dt)); v = 0;
-  } else if (ahead < -0.02) { v = Math.max(o.sprint * (1 + 0.5 * c.mom), -ahead * 3); nx = cur + v * dt; }
+  } else if (ahead < -0.02) { v = Math.max(o.sprint * (1 + 0.5 * c.mom), -ahead * 3); nx = Math.min(cur + v * dt, T + o.cap * 0.25); }   // 화면이 느려 한 번에 크게 가도 점수 자리를 훌쩍 넘지 않게
   else { v = o.cruise * (1 + c.mom) * Math.max(0, 1 - Math.max(0, ahead) / o.cap); nx = cur + v * dt; }
   c.spd = lerp(c.spd || 0, v, 0.15);
   return Math.min(nx, o.hi);
 }
+const pFac = (i) => 0.88 + ((i * 37) % 7) / 6 * 0.24;   // 🏃 저마다 타고난 빠르기(0.88~1.12) — 자리는 점수 그대로, 달리는 맛만 다르게
 const V = { a: null };
 /* 🏃 흙먼지: 달리는 발 뒤로 작은 뭉게 — 미리 만든 30개를 돌려 씀 */
 const DUST = { pool: [], k: 0 };
@@ -552,7 +553,7 @@ function frame() {
       // 🏃 타원 길을 따라: 앞으로는 빠르게(초당 13), 뒤로(피버)는 휙(20). 길에서 떨어져 있으면(대기실에서 막 옴) 먼저 길로 달려감
       const r = laneR(c.lane || 0), P = 2 * SLN + 2 * Math.PI * r, op = c.pr;
       // 맞힌 자리까지는 전력 질주, 그 뒤로는 한 문제 몫의 0.9 안에서 조금씩 앞으로(다음 점수 자리는 안 넘음), 피버면 휙 뒤로
-      c.pr = pace(c, c.pr * P, c.tpr * P, dt, { sprint: 13, cruise: 1.0, cap: 0.9 * (S.stepF || 0.05) * P, back: 20, hi: (c.tpr >= 1 ? 1 : 0.985) * P }) / P;
+      c.pr = pace(c, c.pr * P, c.tpr * P, dt, { sprint: 13 * pFac(c.lane || 0), cruise: 1.0 * pFac(c.lane || 0), cap: 0.9 * (S.stepF || 0.05) * P, back: 20, hi: (c.tpr >= 1 ? 1 : 0.985) * P }) / P;
       const dp = c.pr - op + (c.spd > 0.05 ? 1e-3 : 0);
       c.lp = (c.lp || 0) + dt * (0.7 + Math.min(c.spd, 18) / 10);
       const q = ovalAt(r, c.pr), zc = trackZ(S.n), gx = q.x, gz = zc + q.z, far = Math.hypot(gx - c.x, gz - c.z);
