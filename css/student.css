@@ -219,3 +219,42 @@
 /* 🎮 혼자 연습하기 (봇과 함께) — 방 번호 카드 아래 */
 .i-solo { order: 3; justify-self: center; text-decoration: none; font-weight: 900; background: #fff; border-style: dashed; }
 .intro.code .i-right .i-solo { justify-self: center; }
+
+/* 🔗 첫 화면(놀이 고르기) — 2026-12-20: 카드가 위에 붙어 아래가 비었다 → 화면 가운데에, 아이패드에선 세 장 한 줄로 크게 */
+.intro.gm { min-height: calc(100dvh - 48px); align-content: center; gap: 26px; padding: 12px 0 24px; }
+.intro.gm .i-title { font-size: clamp(2.6rem, 6vw, 4rem); }
+.intro.gm .gm-list { width: min(1120px, 100%); }
+/* 세로·폰: 가로로 긴 카드 세 장을 위아래로 (그림 왼쪽 · 글 오른쪽) → 세 놀이가 한 화면에 */
+@media (max-width: 719px), (max-aspect-ratio: 1/1) {
+  .intro.gm .gm-list { grid-template-columns: 1fr; width: min(680px, 100%); gap: 16px; }
+  .intro.gm .gm-main { flex-direction: row; }
+  .intro.gm .gm-art { flex: 0 0 42%; border-bottom: 0; border-right: 4px solid var(--ink); padding: 10px 10px 0; display: flex; align-items: flex-end; }
+  .intro.gm .gm-art svg { max-height: min(190px, 19vh); }
+  .intro.gm .gm-txt { align-content: center; padding: 12px 14px; }
+  .intro.gm .gm-txt b { font-size: clamp(1.35rem, 4.6vw, 2rem); }
+  .intro.gm .gm-txt > span { font-size: clamp(.85rem, 2.4vw, 1.05rem); }
+}
+@media (min-width: 720px) and (min-aspect-ratio: 1/1) {
+  body.student #app:has(.intro.gm) { max-width: 1180px; }
+  .intro.gm .gm-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .intro.gm .gm-art { padding: 18px 18px 0; }
+  .intro.gm .gm-art svg { max-height: min(240px, 30vh); }
+  .intro.gm .gm-txt { padding: 18px 20px 22px; gap: 8px; }
+  .intro.gm .gm-txt b { font-size: clamp(1.6rem, 2.6vw, 2.1rem); }
+  .intro.gm .gm-txt b::after { width: 46px; height: 46px; font-size: 1.15rem; }
+  .intro.gm .gm-txt > span { font-size: 1.05rem; }
+}
+@media (min-width: 720px) and (max-aspect-ratio: 1/1) {   /* 아이패드 세로: 더 크게 */
+  .intro.gm .gm-list { width: min(760px, 100%); gap: 20px; }
+  .intro.gm .gm-art { flex-basis: 46%; padding: 16px 14px 0; }
+  .intro.gm .gm-art svg { max-height: min(230px, 22vh); }
+  .intro.gm .gm-txt { padding: 18px 20px; gap: 8px; }
+  .intro.gm .gm-txt b { font-size: 2.1rem; }
+  .intro.gm .gm-txt b::after { width: 46px; height: 46px; }
+  .intro.gm .gm-txt > span { font-size: 1.12rem; }
+}
+@media (max-width: 480px) {   /* 폰: 이름이 두 줄로 쪼개지지 않게 */
+  .intro.gm .gm-txt b { font-size: 1.25rem; white-space: nowrap; gap: 5px; }
+  .intro.gm .gm-txt b::after { width: 28px; height: 28px; font-size: .75rem; border-width: 2px; }
+  .intro.gm .gm-art { flex-basis: 40%; }
+}
