@@ -340,6 +340,29 @@ function playScreen() {
     draw(); setTimeout(next, 2400);
   }
   const fever = h('div', { class: 'fever' }); app.append(fever);
+  // 🏆 실시간 순위판 (왼쪽 위): 점수 순으로 줄이 미끄러지며 자리를 바꾼다 — 카메라가 가까이 잡아도 전체 판세가 보이게
+  const rankBox = h('div', { class: 'rankbox' }), rankRows = {}; app.append(rankBox);
+  let rankPrev = {};
+  function drawRank(rows, showPts) {
+    const n = rows.length, val = x => (showPts ? x.pts : x.s.done);
+    const order = rows.slice().sort((a, b) => val(b) - val(a) || (a.fr || 99) - (b.fr || 99) || a.i - b.i);
+    const top = Math.max(1, ...rows.map(val));
+    rankBox.style.height = (n * 46 + 34) + 'px';
+    if (!rankBox.firstChild) rankBox.append(h('div', { class: 'rk-h' }, '🏆 지금 순위'));
+    order.forEach((x, r) => {
+      let el = rankRows[x.i];
+      if (!el) { el = rankRows[x.i] = h('div', { class: 'rk-row', style: { '--c': teamColor(x.i, n) } }, h('i'), h('b'), h('span', { class: 'rk-bar' }, h('span')), h('em')); rankBox.append(el); }
+      const [no, nm, bar, sc] = el.children;
+      no.textContent = x.fr && r < 3 && (!reveal) ? ['🥇', '🥈', '🥉'][r] : r + 1;
+      nm.textContent = x.name; sc.textContent = showPts ? x.pts + '점' : `${x.s.done}/${x.N}`;
+      bar.firstChild.style.width = Math.round(Math.max(0, val(x)) / top * 100) + '%';
+      el.style.transform = `translateY(${r * 46}px)`;
+      const pr = rankPrev[x.i];
+      if (pr != null && r < pr) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }   // 순위가 올라가면 반짝
+      el.classList.toggle('first', r === 0 && val(x) > 0);
+      rankPrev[x.i] = r;
+    });
+  }
   // 📣 중계 자막 (3D 감독이 역전을 잡으면)
   const cue = h('div', { class: 'cue' }); app.append(cue);
   let cueT = 0;
@@ -418,6 +441,7 @@ function playScreen() {
         h('div', { class: 'bar-col' }, h('div', { class: 'bar-fill', style: { height: Math.round(x.h * 100) + '%' } }, h('span', { class: 'bar-ch' }, x.fr ? '🏆' : x.dir < 0 ? '😵' : '🧗'))),
         h('div', { class: 'bar-name' }, x.name))));
     }
+    drawRank(rows, showPts);
     // 아래 띠: 모둠 카드
     clear(strip);
     rows.forEach(x => {

@@ -438,9 +438,13 @@ function pose(c, t, dt) {
   const vy = c.vy || 0;
   if (c.onLadder && a !== 'cheer') a = vy > 0.25 ? 'climb' : vy < -0.25 ? 'slip' : 'hang';
   if (c.track && c.slipT > 0) a = 'slip';                 // 🏃 피버를 맞고 뒤로 밀려남
+  if (S.mode === 'race' && a === 'idle' && c.track) a = 'jog';    // 🏃 서 있을 때도 제자리 뛰기
+  if (S.mode === 'race' && a === 'hang') a = 'bounce';             // 🪜 매달려서도 가로대 위 콩콩
   let bob = 0, lean = 0, aL = 0, aR = 0, zL = -0.14, zR = 0.14, lL = 0, lR = 0, hx = 0, hz = 0, sq = 1;
   const ph = c.ph, s = Math.sin, ab = Math.abs;
   if (a === 'run') { const w = t * 12 + ph; lL = s(w) * 0.95; lR = -lL; aL = -lL * 0.9; aR = lL * 0.9; bob = ab(Math.cos(w)) * 0.08; lean = 0.2; }
+  else if (a === 'jog') { const w = t * 9 + ph; lL = s(w) * 0.55; lR = -lL; aL = -lL * 0.8 - 0.3; aR = lL * 0.8 - 0.3; zL = -0.2; zR = 0.2; bob = ab(Math.cos(w)) * 0.11; lean = 0.08; hz = s(w * 0.5) * 0.06; }
+  else if (a === 'bounce') { const w = t * 7 + ph, j = ab(s(w)); aL = aR = -2.75 + j * 0.15; zL = -0.32 - j * 0.06; zR = 0.32 + j * 0.06; lL = -0.5 + s(w) * 0.35; lR = -0.5 - s(w) * 0.35; bob = j * 0.1; hz = s(w * 0.5) * 0.1; }
   else if (a === 'climb') { const w = t * 11 + ph; aL = -2.6 + s(w) * 0.55; aR = -2.6 - s(w) * 0.55; zL = -0.35; zR = 0.35; lL = -0.6 + s(w) * 0.6; lR = -0.6 - s(w) * 0.6; bob = ab(s(w)) * 0.05; }
   else if (a === 'hang') { const w = t * 2.2 + ph; aL = aR = -2.75; zL = -0.32 - s(w) * 0.04; zR = 0.32 + s(w) * 0.04; lL = -0.25; lR = -0.05; hz = s(w * 0.7) * 0.08; }
   else if (a === 'slip') { const w = t * 26 + ph; aL = aR = -2.9 + s(w) * 0.15; zL = -0.7; zR = 0.7; lL = 0.3 + s(w) * 0.3; lR = 0.3 - s(w) * 0.3; hz = s(w * 0.5) * 0.25; sq = 0.95; }
