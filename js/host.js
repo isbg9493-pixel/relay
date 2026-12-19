@@ -257,7 +257,7 @@ function lobbyScreen() {
     const c = cfgOf(H.room); clear(rulesBox);
     const set = (k, v) => { api.update(roomPath('cfg'), { [k]: v }); const p = JSON.parse(store('rl_cfg') || '{}'); p[k] = v; store('rl_cfg', JSON.stringify(p)); };
     rulesBox.append(...[
-      seg('무대', c.stage, [['ladder', '🪜 사다리 오르기', 'TV: 정답률만큼 사다리를 오르락내리락'], ['track', '🏃 이어달리기 트랙', 'TV: 맞힌 만큼 도착선을 향해 달려요']], v => set('stage', v)),
+      seg('무대', c.stage, [['ladder', '🪜 사다리 오르기', 'TV: 정답률만큼 사다리를 오르락내리락'], ['track', '🏃 이어달리기 트랙', 'TV: 맞힌 만큼 운동장을 한 바퀴 돌아요']], v => set('stage', v)),
       seg('방식', c.mode, [['each', '📱 각자 아이패드', '내 차례인 사람만 입력, 나머지는 잠김'], ['rep', '🙌 모둠 대표 1대', '아이패드 한 대를 주자끼리 넘겨요']], v => set('mode', v)),
       stepper('주자 1명 시간(초)', c.sec, 10, 180, v => set('sec', v), 5),
       seg('정답 입력', c.ans, [['choice', '👆 보기 고르기', '보기가 있는 문제는 4지선다'], ['type', '⌨️ 직접 쓰기', '수는 숫자판, 글은 키보드']], v => set('ans', v)),
