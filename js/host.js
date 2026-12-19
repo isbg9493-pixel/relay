@@ -469,7 +469,7 @@ function playScreen() {
     if (S) {
       S.race(rows.map(x => ({ name: x.name, h: x.h, done: x.fr, dir: x.dir, pass: x.wait, html: track
         ? `<b>${esc(x.name)}</b><i>${showPts ? x.pts + '점' : x.s.done + '/' + x.N}${fvTag(x)}</i><em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 도착' : reveal ? (x.rv || '🎬') : x.wait ? '🔔 바통!' : '🏃 ' + esc(x.runner.n)}</em>` :
-        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : reveal ? (x.rv || '🎬') : '🏃 ' + esc(x.runner.n)}</em><i>${showPts ? x.pts + '점' : x.s.done + '/' + x.N}${fvTag(x)}</i><b>${esc(x.name)}</b>` })), { title, stage: c.stage, max });
+        `<em>${x.fr ? (x.fr === 1 ? '🥇' : x.fr === 2 ? '🥈' : x.fr === 3 ? '🥉' : '🏁') + ' 완주' : reveal ? (x.rv || '🎬') : '🏃 ' + esc(x.runner.n)}</em><i>${showPts ? x.pts + '점' : x.s.done + '/' + x.N}${fvTag(x)}</i><b>${esc(x.name)}</b>` })), { title, stage: c.stage, max, step: 1 / Math.max(1, arr(r.qs).length) });
       board2d.hidden = true;
     } else {
       board2d.hidden = false; clear(board2d);

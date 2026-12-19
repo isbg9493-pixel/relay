@@ -15,11 +15,13 @@
  */
 const CDN = [new URL('../vendor/three.module.min.js', import.meta.url).href, 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js', 'https://unpkg.com/three@0.170.0/build/three.module.js'];
 const Stage3D = (window.Stage3D = { on: false });
+/* Stage3D._S = 내부 상태(시험에서 위치·속도를 읽으려고) — S 선언 뒤에 붙임 */
 let THREE, renderer, scene, camera, clock, tagLayer, GRAD, G = {};
 const LH = 15, RG = 20;            // 사다리 높이·가로대 수 (2026-12-19 밤: 9·10칸 → 15·20칸, 더 길게)
 const SLN = 18, R0 = 5, LW = 1.4;   // 🏃 원형(타원) 트랙: 직선 길이·가장 안쪽 반지름·레인 폭 — 한 바퀴 = 만점
 const S = { stage: 'ladder', trackG: null, lanes: [], n: 0, names: [], chars: [], ladders: [], mode: '', steps: [], ladderG: null, sp: 2.6, board: null, boardTitle: '',
   cam: { p: [0, 5, 22], l: [0, 4.5, 0], tp: [0, 5, 22], tl: [0, 4.5, 0] }, shift: [0, 0], tshift: [0, 0], t: 0 };
+Stage3D._S = S;
 
 /* ---------- 작은 도구 ---------- */
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -345,6 +347,7 @@ Stage3D.lobby = function (names, on, subs, stage) {
 };
 /** 경기: rows[i] = {name, h, html, done, dir} */
 Stage3D.race = function (rows, meta) {
+  S.stepF = (meta && meta.step) || 0.05;   // 한 문제 몫(진행 비율) — 앞질러 가는 한도
   ensure(rows.map((r) => r.name)); S.mode = 'race'; hideSteps(); showStage(meta && meta.stage);
   setBoardTitle((meta && meta.title) || '점수', meta && meta.max);
   if (S.stage === 'track') return raceTrack(rows);
@@ -370,11 +373,12 @@ Stage3D.race = function (rows, meta) {
 /** 🏃 트랙: h 만큼 한 바퀴를 돈다. 다 풀면 안쪽 잔디(도착선 옆)에서 응원, 바통 터치 중이면 제자리 콩콩 */
 function raceTrack(rows) {
   const n = S.n, best = Math.max(0, ...rows.map((r) => r.h || 0)), zc = trackZ(n);
-  if (S.racing !== true) S.chars.forEach((c) => { c.pr = 0; c.fin = false; });   // 새 경기: 모두 출발선부터
+  if (S.racing !== true) S.chars.forEach((c) => { c.pr = 0; c.fin = false; c.mom = 0; c.lastH = null; });   // 새 경기: 모두 출발선부터
   S.chars.forEach((c, i) => {
     const r = rows[i], h = Math.max(0, Math.min(1, r.h || 0));
     c.onLadder = false; c.step = -1; c.ty = 0; c.tdim = 0; c.tagOn = true; c.tsc = n > 6 ? 0.95 : 1.1;
     c.lane = i; c.tpr = r.done ? 1 : h; if (c.pr == null) c.pr = 0;
+    if (c.lastH != null && h > c.lastH + 1e-6) c.mom = Math.min(1.5, (c.mom || 0) + 0.6); c.lastH = h;   // 맞히면 기세(빨라짐)
     c.fin = !!r.done;
     if (r.done) { c.tx = 1.3 + (r.done - 1) * 1.15 - Math.min(3, n - 1) * 0.5; c.tz = zc + R0 - 1.7; c.tyaw = 0; }
     if (r.dir < 0) c.slipT = 1.1;
@@ -479,7 +483,7 @@ function pose(c, t, dt) {
   if (S.mode === 'race' && a === 'hang') a = 'bounce';             // 🪜 매달려서도 가로대 위 콩콩
   let bob = 0, lean = 0, aL = 0, aR = 0, zL = -0.14, zR = 0.14, lL = 0, lR = 0, hx = 0, hz = 0, sq = 1;
   const ph = c.ph, s = Math.sin, ab = Math.abs;
-  if (a === 'run') { const w = t * (c.track ? 17 : 12) + ph; lL = s(w) * (c.track ? 1.15 : 0.95); lR = -lL; aL = -lL * 1.1; aR = lL * 1.1; bob = ab(Math.cos(w)) * (c.track ? 0.13 : 0.08); lean = c.track ? 0.34 : 0.2; }
+  if (a === 'run') { const tr = c.track && S.mode === 'race', f = tr ? Math.min(1, (c.spd || 0) / 13) : 0, w = tr ? c.lp * 17 + ph : t * 12 + ph; lL = s(w) * (tr ? 0.85 + f * 0.35 : 0.95); lR = -lL; aL = -lL * 1.1; aR = lL * 1.1; bob = ab(Math.cos(w)) * (tr ? 0.08 + f * 0.06 : 0.08); lean = tr ? 0.18 + f * 0.18 : 0.2; }
   else if (a === 'jog') { const w = t * 9 + ph; lL = s(w) * 0.55; lR = -lL; aL = -lL * 0.8 - 0.3; aR = lL * 0.8 - 0.3; zL = -0.2; zR = 0.2; bob = ab(Math.cos(w)) * 0.11; lean = 0.08; hz = s(w * 0.5) * 0.06; }
   else if (a === 'bounce') { const w = t * 7 + ph, j = ab(s(w)); aL = aR = -2.75 + j * 0.15; zL = -0.32 - j * 0.06; zR = 0.32 + j * 0.06; lL = -0.5 + s(w) * 0.35; lR = -0.5 - s(w) * 0.35; bob = j * 0.1; hz = s(w * 0.5) * 0.1; }
   else if (a === 'climb') { const w = t * 11 + ph; aL = -2.6 + s(w) * 0.55; aR = -2.6 - s(w) * 0.55; zL = -0.35; zR = 0.35; lL = -0.6 + s(w) * 0.6; lR = -0.6 - s(w) * 0.6; bob = ab(s(w)) * 0.05; }
@@ -495,6 +499,20 @@ function pose(c, t, dt) {
   c.armL.rotation.set(aL, 0, zL); c.armR.rotation.set(aR, 0, zR); c.legL.rotation.x = lL; c.legR.rotation.x = lR; c.head.rotation.set(hx, 0, hz);
   if (c.face === 'normal') c.eyes.scale.y = ((t * 0.27 + ph) % 1) < 0.035 ? 0.12 : 1;
   c.shadow.visible = !c.onLadder || c.y < 0.3;
+}
+/* 🏃 멈추지 않는 달리기(2026-12-20, 이어달리기·와글와글·개표 공용 — 세 곳 같은 코드):
+   점수 자리(T)보다 뒤면 전력 질주, 앞이면 cap 안에서 조금씩 앞으로(앞설수록 느려져 cap 을 넘지 않음 → 다음 점수 자리를 넘보지 않음).
+   점수가 오를 때마다 c.mom(기세)이 붙어 한동안 더 빨리 달린다. 점수 자리가 뒤로 가면(피버·상대 점수로 눈금이 줄어듦) 되돌아감.
+   반환 = 새 자리, c.spd = 지금 속도(다리 빠르기·먼지에 씀) */
+function pace(c, cur, T, dt, o) {
+  c.mom = Math.max(0, (c.mom || 0) - dt * 0.15);
+  const ahead = cur - T; let nx, v;
+  if (ahead > o.cap) {   // 너무 앞 → 되돌아감
+    nx = o.back ? Math.max(T, cur - o.back * dt) : lerp(cur, T + o.cap * 0.5, 1 - Math.pow(0.15, dt)); v = 0;
+  } else if (ahead < -0.02) { v = Math.max(o.sprint * (1 + 0.5 * c.mom), -ahead * 3); nx = cur + v * dt; }
+  else { v = o.cruise * (1 + c.mom) * Math.max(0, 1 - Math.max(0, ahead) / o.cap); nx = cur + v * dt; }
+  c.spd = lerp(c.spd || 0, v, 0.15);
+  return Math.min(nx, o.hi);
 }
 const V = { a: null };
 /* 🏃 흙먼지: 달리는 발 뒤로 작은 뭉게 — 미리 만든 30개를 돌려 씀 */
@@ -532,13 +550,16 @@ function frame() {
     c.bank = 0;
     if (c.track && S.mode === 'race' && !c.fin) {
       // 🏃 타원 길을 따라: 앞으로는 빠르게(초당 13), 뒤로(피버)는 휙(20). 길에서 떨어져 있으면(대기실에서 막 옴) 먼저 길로 달려감
-      const r = laneR(c.lane || 0), P = 2 * SLN + 2 * Math.PI * r, dp = c.tpr - c.pr, sp = (dp > 0 ? 13 : 20) / P;
-      c.pr = Math.abs(dp) < sp * dt ? c.tpr : c.pr + Math.sign(dp) * sp * dt;
+      const r = laneR(c.lane || 0), P = 2 * SLN + 2 * Math.PI * r, op = c.pr;
+      // 맞힌 자리까지는 전력 질주, 그 뒤로는 한 문제 몫의 0.9 안에서 조금씩 앞으로(다음 점수 자리는 안 넘음), 피버면 휙 뒤로
+      c.pr = pace(c, c.pr * P, c.tpr * P, dt, { sprint: 13, cruise: 1.0, cap: 0.9 * (S.stepF || 0.05) * P, back: 20, hi: (c.tpr >= 1 ? 1 : 0.985) * P }) / P;
+      const dp = c.pr - op + (c.spd > 0.05 ? 1e-3 : 0);
+      c.lp = (c.lp || 0) + dt * (0.7 + Math.min(c.spd, 18) / 10);
       const q = ovalAt(r, c.pr), zc = trackZ(S.n), gx = q.x, gz = zc + q.z, far = Math.hypot(gx - c.x, gz - c.z);
       if (far > 0.6) { const st = Math.min(far, 11 * dt); c.x += (gx - c.x) / far * st; c.z += (gz - c.z) / far * st; c.hx = (gx - c.x) / far || 1; c.hz = (gz - c.z) / far; }
-      else { c.x = gx; c.z = gz; c.hx = q.hx; c.hz = q.hz; c.bank = Math.abs(dp) > 1e-4 && dp > 0 ? q.curve * 0.16 : 0; }
+      else { c.x = gx; c.z = gz; c.hx = q.hx; c.hz = q.hz; c.bank = q.curve * (0.06 + Math.min(1, c.spd / 13) * 0.14); }
       c.tyaw = Math.atan2(c.hx, c.hz);
-      c.runT = Math.abs(dp) > 1e-4 || far > 0.6;
+      c.runT = true;   // 경기 중엔 늘 달림
     } else { c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.runT = false; }
     if (c.step >= 0) c.ty = S.steps[c.step].h;
     if (c.onLadder) {
@@ -550,7 +571,7 @@ function frame() {
     if (c.slipT > 0) { c.slipT -= dt; if (c.slipT <= 0 && c.face === 'sleep' && S.mode === 'race') setFace(c, 'normal'); }
     const mv = Math.hypot(c.x - ox, c.z - oz) / dt;
     const yawT = mv > 0.9 && !c.onLadder && !(c.track && S.mode === 'race' && !c.fin) ? Math.atan2(c.x - ox, c.z - oz) : c.tyaw;
-    if (c.track && S.mode === 'race' && c.runT && mv > 0.5) dust(c, dt);
+    if (c.track && S.mode === 'race' && c.runT && c.spd > 4) dust(c, dt);   // 전력 질주일 때만 흙먼지
     c.yaw = lerp(c.yaw, yawT, k); c.sc = lerp(c.sc, c.tsc, k);
     c.root.position.set(c.x, c.y, c.z); c.root.rotation.y = c.yaw; c.rig.parent.scale.setScalar(c.sc); c.shadow.position.y = 0.012 / c.sc;
     pose(c, t, dt);
