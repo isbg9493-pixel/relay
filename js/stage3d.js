@@ -318,7 +318,8 @@ Stage3D.race = function (rows, meta) {
   const best = Math.max(0, ...rows.map((r) => r.h || 0));
   S.chars.forEach((c, i) => {
     const r = rows[i], L = S.ladders[i];
-    c.tx = L.x; c.tz = 0.42; c.onLadder = true; c.step = -1; c.tyaw = 0; c.tsc = Math.min(1.15, S.sp / 2.4); c.tdim = 0; c.tagOn = true;
+    // 사다리 뒤쪽에 매달려 가로대 너머로 얼굴이 보이게(예전 tz 0.42 = 사다리 앞에 서 있었다)
+    c.tx = L.x; c.tz = -0.5; c.onLadder = true; c.step = -1; c.tyaw = 0; c.tsc = Math.min(1.15, S.sp / 2.4); c.tdim = 0; c.tagOn = true;
     const h = Math.max(0, Math.min(1, r.h || 0));
     c.ty = h * LH;
     if (r.dir > 0) { c.boost = 1; } if (r.dir < 0) { c.slipT = 1.1; }
