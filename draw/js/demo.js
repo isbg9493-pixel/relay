@@ -8,9 +8,11 @@ const COLS = ['#26233a', '#f0435a', '#3d8bff', '#2bb673', '#ff9f1c', '#8e5cf7'];
 const nextAt = {};
 
 export function addBots(api, code, room, per = 3) {
+  // 🎮 혼자 하기: 봇은 모둠마다 2명, 사람이 모둠 순서 맨 앞(봇 at 을 뒤로 미룸) — 안 그러면 봇이 차례를 다 써 버림
+  const solo = /[?&]solo=1/.test(location.search); if (solo) per = 2;
   const up = {}; let k = 0;
   arr(room.teams).forEach((t, i) => {
-    for (let j = 0; j < per; j++) up[`players/bot${i}_${j}`] = { n: NAMES[k++ % NAMES.length], t: i, at: api.now() + k, on: true };
+    for (let j = 0; j < per; j++) up[`players/bot${i}_${j}`] = { n: NAMES[k++ % NAMES.length], t: i, at: api.now() + k + (solo ? 1e7 : 0), on: true };
     up['seats/' + i] = { uid: 'bot' + i, on: true, at: api.now(), names: Array.from({ length: per }, (_, j) => NAMES[(i * per + j) % NAMES.length]) };
   });
   return api.update('draw/' + code, up);
@@ -32,6 +34,8 @@ export function botTick(api, code, room) {
   const c = cfgOf(room), now = api.now();
   teamsOf(room.run).forEach((T, i) => {
     if (T.done || now < T.ta) return;
+    // 혼자 하기: 사람 차례는 건너뜀(봇 이름 uid 만 움직임)
+    if (c.mode !== 'rep') { const m = arr(T.mem)[T.turn]; if (m && m.u && !String(m.u).startsWith('bot')) return; }
     const key = i + '_' + room.rn + '_' + T.turn;
     if (!nextAt[key]) nextAt[key] = now + 600 + Math.random() * 900;
     if (now < nextAt[key]) return;

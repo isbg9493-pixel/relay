@@ -100,7 +100,8 @@ function codeScreen(err, noFb) {
     h('div', { class: 'i-right' },
       h('button', { class: 'link i-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'),
       err ? h('p', { class: 'i-err' }, err) : null,
-      studentBox),
+      studentBox,
+      h('a', { class: 'btn i-solo', href: 'solo.html?g=relay' }, '🎮 혼자 연습하기 — 봇 친구들과 함께')),
     q.get('t') === '1' && h('div', { class: 'i-teacher' }, h('span', {}, '🧑‍🏫 선생님'),   // 학생 화면에는 숨김 — 선생님은 host.html 로 바로(또는 주소 끝 ?t=1)
       h('a', { class: 'btn small', href: keep('host.html') }, '🖥️ 게임 열기'),
       h('a', { class: 'btn small', href: 'host.html?demo=1' }, '🤖 혼자 체험'),

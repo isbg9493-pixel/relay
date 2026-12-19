@@ -100,7 +100,7 @@ p.hint.c { text-align: center; }
 .sy-wcard .tbar { width: 100%; }
 .sy-listh { margin-top: 6px; }
 
-@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
   /* 한 글자씩: 왼쪽 문제 · 오른쪽 글자 칸 */
   .sy-run.syl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); column-gap: 22px; grid-template-areas: 'head head' 'time time' 'q board'; grid-template-rows: auto auto 1fr; min-height: calc(100dvh - 60px); }
   .sy-run.syl > .thead { grid-area: head; } .sy-run.syl > .tbar { grid-area: time; }

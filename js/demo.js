@@ -9,9 +9,11 @@ const arr = v => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.key
 const next = {};
 
 export function addBots(api, code, room, per = 3) {
+  // 🎮 혼자 하기: 봇은 모둠마다 2명, 사람이 모둠 순서 맨 앞(봇 at 을 뒤로 미룸) — 안 그러면 봇이 차례를 다 써 버림
+  const solo = /[?&]solo=1/.test(location.search); if (solo) per = 2;
   const up = {}; let k = 0;
   arr(room.teams).forEach((t, i) => {
-    for (let j = 0; j < per; j++) up[`players/bot${i}_${j}`] = { n: NAMES[k++ % NAMES.length], t: i, at: api.now() + k, on: true };
+    for (let j = 0; j < per; j++) up[`players/bot${i}_${j}`] = { n: NAMES[k++ % NAMES.length], t: i, at: api.now() + k + (solo ? 1e7 : 0), on: true };
     up['seats/' + i] = { uid: 'bot' + i, on: true, at: api.now(), names: Array.from({ length: per }, (_, j) => NAMES[(i * per + j) % NAMES.length]) };
   });
   return api.update('rooms/' + code, up);

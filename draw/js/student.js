@@ -62,7 +62,8 @@ function codeScreen(err, noFb) {
           h('li', { class: 'fv' }, h('i', {}, '🚫'), h('b', {}, '글자 금지'), h('span', {}, '글자·숫자는 쓰면 안 돼요'))))),
     h('div', { class: 'i-right' },
       h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'draw') }, '← 다른 놀이 고르기'),
-      err ? h('p', { class: 'i-err' }, err) : null, box)));
+      err ? h('p', { class: 'i-err' }, err) : null, box,
+      h('a', { class: 'btn i-solo', href: '../solo.html?g=draw' }, '🎮 혼자 연습하기 — 봇 친구들과 함께'))));
   if (!noFb && !matchMedia('(pointer:coarse)').matches) setTimeout(() => inp.focus(), 60);
 }
 let unsub = null;

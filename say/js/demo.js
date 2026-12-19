@@ -9,9 +9,11 @@ const ODD = '가나다라마바사아자차카타파하고노도로모보소오�
 const nextAt = {};
 
 export function addBots(api, code, room, per = 3) {
+  // 🎮 혼자 하기: 봇은 모둠마다 2명, 사람이 모둠 순서 맨 앞(봇 at 을 뒤로 미룸) — 안 그러면 봇이 차례를 다 써 버림
+  const solo = /[?&]solo=1/.test(location.search); if (solo) per = 2;
   const up = {}; let k = 0;
   arr(room.teams).forEach((t, i) => {
-    for (let j = 0; j < per; j++) up[`players/bot${i}_${j}`] = { n: NAMES[k++ % NAMES.length], t: i, at: api.now() + k, on: true };
+    for (let j = 0; j < per; j++) up[`players/bot${i}_${j}`] = { n: NAMES[k++ % NAMES.length], t: i, at: api.now() + k + (solo ? 1e7 : 0), on: true };
     up['seats/' + i] = { uid: 'bot' + i, on: true, at: api.now(), names: Array.from({ length: per }, (_, j) => NAMES[(i * per + j) % NAMES.length]) };
   });
   return api.update('say/' + code, up);
@@ -32,8 +34,11 @@ export function botTick(api, code, room) {
     if (run.kind === 'syl') {
       if (T.done) return;
       const q = run.q, key = i + '_' + room.rn;
+      const mem = arr(T.mem), sl = arr(T.slots);
       for (let j = 0; j < q.n; j++) {
         if (T.v && T.v[j]) continue;
+        // 혼자 하기: 사람이 맡은 칸은 건너뜀
+        if (c.mode !== 'rep') { const m = mem[sl[j]]; if (m && m.u && !String(m.u).startsWith('bot')) continue; }
         const kk = key + '_' + j;
         if (!nextAt[kk]) nextAt[kk] = now + 2000 + Math.random() * (c.ssec * 700);
         if (now < nextAt[kk]) continue;
@@ -52,6 +57,7 @@ export function botTick(api, code, room) {
       return;
     }
     if (T.out || now < T.ta) return;
+    if (c.mode !== 'rep') { const mm = arr(T.mem), m = mm[T.turn % Math.max(1, mm.length)]; if (m && m.u && !String(m.u).startsWith('bot')) return; }
     const key = i + '_' + room.rn + '_' + T.turn;
     if (!nextAt[key]) nextAt[key] = now + 1200 + Math.random() * (c.csec * 650);
     if (now < nextAt[key]) return;

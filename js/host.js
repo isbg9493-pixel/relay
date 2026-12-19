@@ -41,7 +41,8 @@ function gameScreen() {
   screen('games'); S3() && S3().idle();
   const tools = g => h('div', { class: 'gm-tools' },
     h('button', { class: 'btn pri small', onclick: () => open(g) }, '🖥️ 게임 열기'),
-    h('a', { class: 'btn small', href: hrefTo(g, 'host.html?demo=1') }, '🤖 혼자 체험'),
+    h('a', { class: 'btn small', href: hrefTo(GAMES[0], 'solo.html?g=' + g.k) }, '🎮 봇이랑 혼자 하기'),
+    h('a', { class: 'btn small', href: hrefTo(g, 'host.html?demo=1') }, '🤖 봇끼리 구경'),
     h('a', { class: 'btn small', href: hrefTo(g, 'index.html?g=' + g.k + '&t=1'), target: '_blank', rel: 'noopener' }, '📱 학생 화면 보기'),
     h('a', { class: 'btn small ghost', href: hrefTo(GAMES[0], 'setup.html') }, '🔧 연결 안내'));
   const open = g => { if (g.k === 'relay') pickScreen(); else location.href = hrefTo(g, 'host.html'); };

@@ -203,7 +203,7 @@
 .w-prog span { position: relative; font-weight: 900; font-size: .95rem; line-height: 24px; }
 .fin > .msg { margin: auto; width: min(620px, 100%); background: rgba(255, 255, 255, .92); border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 8px 0 rgba(38, 35, 58, .18); padding: 26px 24px; }
 
-@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 760px) and (min-aspect-ratio: 1/1) {
   body.student #app, body.student.dr #app { max-width: 1160px; }
   /* 이어달리기: 왼쪽 문제 · 오른쪽 답 */
   .run { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: 22px; grid-template-areas: 'head head' 'who ans' 'time ans' 'q ans'; grid-template-rows: auto auto auto 1fr; min-height: calc(100dvh - 60px); }
@@ -216,3 +216,6 @@
   .run .choices.two .choice { min-height: 200px; }
   .run .key { min-height: 74px; }
 }
+/* 🎮 혼자 연습하기 (봇과 함께) — 방 번호 카드 아래 */
+.i-solo { order: 3; justify-self: center; text-decoration: none; font-weight: 900; background: #fff; border-style: dashed; }
+.intro.code .i-right .i-solo { justify-self: center; }

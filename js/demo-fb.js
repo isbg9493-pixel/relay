@@ -1,5 +1,7 @@
 // 🤖 체험 모드용 가짜 Firebase — 이 탭 안에서만 도는 메모리 저장소 (?demo=1). 실제 SDK 와 같은 이름의 함수만 흉내 낸다.
-const TOP = window;
+// 🎮 혼자 하기(solo.html — 진행 화면과 내 화면이 한 페이지의 두 칸)면 맨 위 창의 저장소를 같이 쓴다
+const SOLO = /[?&]solo=1/.test(location.search);
+let TOP = window; if (SOLO) { try { if (window.top.location.href) TOP = window.top; } catch (e) { } }
 const DB = TOP.__FAKEDB || (TOP.__FAKEDB = { root: {}, ls: [], seq: 0 });
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const parts = p => String(p || '').split('/').filter(Boolean);
@@ -36,7 +38,7 @@ export function initializeApp(options, name = '[DEFAULT]') { const a = { options
 export function getApps() { return []; }
 export async function deleteApp() { }
 // --- auth
-const uid = 'demo-host';
+const uid = SOLO && !/host\.html/.test(location.pathname) ? 'demo-me' : 'demo-host';   // 혼자 하기: 내 화면(학생)은 진행 화면과 다른 사람
 const user = { uid, getIdToken: async () => 'tok' };
 export function getAuth(app) { return { app }; }
 export function onAuthStateChanged(auth, cb) { setTimeout(() => cb(user), 0); return () => { }; }

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🎮 혼자 하기 · 이어하기 놀이</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="css/base.css?v=20261220g">
+<style>
+  /* 🎮 혼자 하기: 한 페이지에 📺 TV(진행 화면)와 📱 내 화면(학생) — 봇 친구들이 나머지를 채운다.
+     두 칸은 같은 메모리 저장소(맨 위 창의 __FAKEDB)를 쓴다(js/demo-fb.js ?solo=1). 인터넷 Firebase 는 안 씀. */
+  html, body { height: 100%; overflow: hidden; }
+  body { display: grid; grid-template-rows: auto 1fr; background: linear-gradient(#8fd0ff, #e9f5ff 40%, #fff6e0); }
+  .sb { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #fff; border-bottom: 3px solid var(--ink); flex-wrap: wrap; }
+  .sb h1 { font-size: 1.35rem; margin: 0; white-space: nowrap; }
+  .sb .tabs2 { display: flex; gap: 6px; }
+  .sb .tabs2 button { font: inherit; font-weight: 900; border: 3px solid var(--ink); border-radius: 12px; background: #fff; padding: 6px 12px; cursor: pointer; }
+  .sb .tabs2 button.on { background: var(--sun); box-shadow: 0 3px 0 var(--ink); }
+  .sb .hintx { flex: 1; min-width: 200px; font-weight: 800; color: var(--ink); background: #fff6d8; border: 2px dashed #e0b400; border-radius: 12px; padding: 6px 12px; }
+  .sb .hintx:empty { visibility: hidden; }
+  .sb a { font-weight: 800; color: var(--sub); text-decoration: none; white-space: nowrap; }
+  .stage { position: relative; overflow: hidden; }
+  .pane { position: absolute; inset: 0; }
+  #me { border: 0; width: 100%; height: 100%; background: transparent; }
+  .tvbox { position: absolute; transform-origin: 0 0; border: 0; background: #fff; box-shadow: 0 8px 24px rgba(38, 35, 58, .25); border-radius: 6px; }
+  #tvwrap { position: absolute; overflow: hidden; }
+  /* 내 화면이 클 때: TV 는 오른쪽 아래 작은 창(누르면 크게) */
+  .stage.me #tvwrap { border: 4px solid var(--ink); border-radius: 14px; cursor: zoom-in; z-index: 5; box-shadow: 0 8px 0 rgba(38, 35, 58, .25); }
+  .tvpill { position: fixed; right: 12px; bottom: 12px; z-index: 9; font: inherit; font-weight: 900; border: 3px solid var(--ink); border-radius: 999px; background: var(--sun); padding: 8px 16px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+  .tvpill[hidden] { display: none; }
+  .stage.me #tvwrap::after { content: '📺 TV · 누르면 크게'; position: absolute; left: 0; right: 0; bottom: 0; background: rgba(38, 35, 58, .8); color: #fff; font-weight: 900; font-size: .8rem; text-align: center; padding: 2px; }
+  .stage.me #tvwrap .tvbox { pointer-events: none; }
+  .stage.tv #mepane { visibility: hidden; }
+  .stage.wait #mepane { display: grid; place-items: center; }
+  .loading { font-family: var(--display); font-size: 1.6rem; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="sb">
+  <h1 id="ttl">🎮 혼자 하기</h1>
+  <div class="tabs2"><button id="bTv">📺 TV</button><button id="bMe">📱 내 화면</button></div>
+  <div class="hintx" id="hint"></div>
+  <a id="back" href="index.html">← 놀이 고르기</a>
+</div>
+<div class="stage tv" id="stage">
+  <div class="pane" id="mepane"><div class="loading" id="meload">📱 방이 열리면 내 화면이 나와요</div></div>
+  <div id="tvwrap"><iframe class="tvbox" id="tv" title="TV 진행 화면" width="1280" height="800"></iframe></div>
+</div>
+<script src="js/solo.js?v=20261220g"></script>
+</body>
+</html>
