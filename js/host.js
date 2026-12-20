@@ -57,7 +57,7 @@ function needCode(msg) {
   app.append(h('div', { class: 'center-box' }, h('div', { class: 'panel narrow' },
     h('h2', {}, '🔌 Firebase 연결 코드가 필요해요'),
     msg ? h('p', { class: 'warn' }, msg) : null,
-    h('p', { class: 'hint' }, '처음이면 ', h('a', { href: 'setup.html' }, '연결 안내(setup.html)'), '를 따라 Firebase 를 만들고, 마지막에 나오는 연결 코드를 붙여 넣어요.'),
+    h('p', { class: 'hint' }, '처음이면 ', h('a', { href: 'setup.html' }, '연결 안내 보기'), '를 따라 Firebase 를 만들고, 마지막에 나오는 연결 코드를 붙여 넣어요.'),
     inp, h('button', { class: 'btn pri wide', onclick: () => { const c = inp.value.trim(); if (!configFromCode(c)) return toast('코드 모양이 달라요 (점 두 개로 나뉜 세 덩어리)'); saveCode(c); location.reload(); } }, '연결하기'),
     h('button', { class: 'btn wide', onclick: () => { location.href = 'host.html?demo=1'; } }, '🤖 연결 없이 체험해 보기 (가상 학생)'))));
 }

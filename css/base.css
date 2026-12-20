@@ -1,7 +1,7 @@
 /* 🪜 이어달리기 — 공통 (보드게임 느낌: 진한 테두리 · 눌리면 내려가는 단추 · 맑은 하늘) */
 :root {
   --ink: #26233a; --paper: #fff; --bg: #e9f5ff; --sub: #6b6880; --line: #e2dccd;
-  --sun: #ffd23f; --mint: #36d99a; --coral: #ff6a4d; --sky: #3d8bff; --ok: #1fb86a; --no: #f0435a;
+  --sun: #ffd23f; --mint: #36d99a; --coral: #ff6a4d; --sky: #3d8bff; --sky-ink: #3374d6; --ok: #1fb86a; --no: #f0435a;
   --display: Jua, Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;   /* MKL WORLD 공통 글꼴: 제목 Jua · 본문 Pretendard */
   --r: 18px;
 }
@@ -12,7 +12,7 @@ body {
   background: linear-gradient(#8fd0ff, #e9f5ff 40%, #fff6e0); min-height: 100vh; -webkit-tap-highlight-color: transparent; overflow-x: clip;
 }
 h1, h2, h3, h4 { margin: 0 0 10px; letter-spacing: -0.01em; font-family: var(--display); font-weight: 400; }
-a { color: var(--sky); }
+a { color: var(--sky-ink); }
 .hint { color: var(--sub); font-size: .92rem; line-height: 1.5; }
 .warn { color: #b0302a; font-weight: 700; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
@@ -39,7 +39,7 @@ a { color: var(--sky); }
 .btn.big { font-size: 1.3rem; padding: 16px 22px; border-radius: 18px; }
 .btn.wide { width: 100%; margin-top: 12px; }
 .btn.icon { width: 44px; height: 44px; padding: 0; font-size: 1.3rem; }
-.link { font: inherit; background: none; border: 0; color: var(--sky); font-weight: 700; cursor: pointer; padding: 6px 2px; text-decoration: underline; }
+.link { font: inherit; background: none; border: 0; color: var(--sky-ink); font-weight: 700; cursor: pointer; padding: 6px 2px; text-decoration: underline; }
 .x { border: 0; background: none; cursor: pointer; color: var(--sub); font-size: 1rem; padding: 0 4px; }
 .inp { font: inherit; width: 100%; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; font-size: 16px; }
 .inp.big { font-size: 1.5rem; text-align: center; padding: 14px; }
@@ -94,6 +94,6 @@ textarea.inp { resize: vertical; }
 .gm-main:active { transform: translateY(3px); }
 .gm-card:has(.gm-main:active) { box-shadow: 0 5px 0 var(--ink); }
 .gm-tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 16px; }
-.i-back { justify-self: start; font-weight: 700; color: var(--sub); background: none; border: 0; font-size: 1rem; cursor: pointer; text-decoration: none; padding: 4px 2px; }
+.i-back { justify-self: start; font-weight: 700; color: var(--sub); background: none; border: 0; font-size: 1rem; cursor: pointer; text-decoration: none; padding: 4px 2px; min-height: 44px; }
 .intro.gm .i-hero { text-align: center; }
 .qimg img { display: block; max-width: 100%; max-height: 220px; margin: 8px auto 0; border-radius: 12px; border: 2px solid var(--line); }
