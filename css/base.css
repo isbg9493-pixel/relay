@@ -97,3 +97,23 @@ textarea.inp { resize: vertical; }
 .i-back { justify-self: start; font-weight: 700; color: var(--sub); background: none; border: 0; font-size: 1rem; cursor: pointer; text-decoration: none; padding: 4px 2px; min-height: 44px; }
 .intro.gm .i-hero { text-align: center; }
 .qimg img { display: block; max-width: 100%; max-height: 220px; margin: 8px auto 0; border-radius: 12px; border: 2px solid var(--line); }
+
+/* 📖 놀이 설명 창 (js/howto.js — 세 놀이 공용, 2026-12-20) */
+.i-toprow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ht-btn { white-space: nowrap; }
+.link.ht-wait { display: block; margin: 6px auto 0; font-size: 15px; }
+.howto { display: grid; gap: 12px; font-size: 17px; line-height: 1.55; color: var(--ink); text-align: left; }
+.howto .ht-one { margin: 0; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--hc) 14%, #fff); border: 2px solid var(--hc); font-weight: 700; }
+.howto .ht-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.howto .ht-steps li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: start; }
+.howto .ht-steps i { font-style: normal; font-size: 26px; width: 44px; height: 44px; display: grid; place-items: center; background: #fff; border: 2px solid var(--ink); border-radius: 12px; }
+.howto .ht-steps b { display: block; font-family: Jua, sans-serif; font-weight: 400; font-size: 19px; }
+.howto .ht-steps span { display: block; font-size: 16px; }
+.howto .ht-tip { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fff6c8; border: 2px dashed #c9a400; }
+.howto .ht-teacher { padding: 12px 14px; border-radius: 14px; background: #eef4ff; border: 2px solid #9db8ee; }
+.howto .ht-teacher ol { margin: 6px 0 0; padding-left: 22px; font-size: 16px; }
+.howto .ht-small { margin: 8px 0 0; font-size: 14px; color: #3c4a66; }
+@media (max-width: 560px) { .howto { font-size: 16px; } .howto .ht-steps li { grid-template-columns: 36px 1fr; } .howto .ht-steps i { width: 36px; height: 36px; font-size: 21px; } }
+
+/* 🔧 공통 연결 안내 줄 (선생님 놀이 고르기 아래) */
+.gm-common { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; width: min(980px, 100%); background: #fff; border: 2px solid var(--ink); border-radius: 16px; padding: 10px 16px; color: var(--ink); font-size: 15px; }

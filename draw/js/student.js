@@ -1,6 +1,7 @@
 // 🎨 이어그리기 — 학생(아이패드) 화면
 // 들어가기(방 번호 → 이름·모둠) → 기다리기 → 내 차례: 1번은 제시어를 보고 그림 / 다음 친구는 앞 그림에 이어서 / 마지막 친구는 맞히기
 // 그리는 동안 다른 친구 화면에는 그림이 안 보인다(내 차례가 되어야 처음 봄). 모둠 아이패드 한 대 방식은 차례마다 '🙈 가리개'.
+import { howtoOnce, howtoBtn } from '../../js/howto.js';
 import { GAMES, hrefTo, findGame } from '../../js/series.js';
 import { connect, findCode } from '../../js/fb.js';
 import { $, h, clear, store, teamColor, sfx, confetti, toast, ask, unlockAudio, range } from '../../js/util.js';
@@ -61,10 +62,11 @@ function codeScreen(err, noFb) {
           h('li', {}, h('i', {}, '3'), h('b', {}, '맞히기!'), h('span', {}, '마지막 친구가 정답을')),
           h('li', { class: 'fv' }, h('i', {}, '🚫'), h('b', {}, '글자 금지'), h('span', {}, '글자·숫자는 쓰면 안 돼요'))))),
     h('div', { class: 'i-right' },
-      h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'draw') }, '← 다른 놀이 고르기'),
+      h('div', { class: 'i-toprow' }, h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'draw') }, '← 다른 놀이 고르기'), howtoBtn('draw')),
       err ? h('p', { class: 'i-err' }, err) : null, box,
       h('a', { class: 'btn i-solo', href: '../solo.html?g=draw' }, '🎮 혼자 연습하기 — 봇 친구들과 함께'))));
   if (!noFb && !matchMedia('(pointer:coarse)').matches) setTimeout(() => inp.focus(), 60);
+  howtoOnce('draw');   // 📖 이 기기에서 처음이면 놀이 설명
 }
 let unsub = null;
 function stopWatch() { if (unsub) { unsub(); unsub = null; } if (ME.tick) { clearInterval(ME.tick); ME.tick = null; } offStrokes(); }
@@ -165,7 +167,8 @@ function joinView(r) {
 }
 function waitView(r, t) {
   const c = cfgOf(r), api = ME.api, uid = api.uid;
-  const el = h('div', { class: 'wait' }, teamHead(r, t));
+  const el = h('div', { class: 'wait' }, teamHead(r, t), howtoBtn('draw', 's', 'link ht-btn ht-wait'));
+  howtoOnce('draw');   // QR 로 바로 들어온 친구도 처음 한 번
   if (c.mode === 'rep') {
     const seat = (r.seats || {})[t] || {};
     const mates = r.cls ? Object.values(r.cls).filter(m => m.t === t).sort((a, b) => a.o - b.o).map(m => m.n) : (arr(seat.names).length ? arr(seat.names) : range(c.repN).map(k => (k + 1) + '번'));

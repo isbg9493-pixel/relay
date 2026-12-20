@@ -2,6 +2,7 @@
 // 흐름: 대기실(QR·모둠·제시어 주제·규칙) → 판 진행(모둠별 진행 막대 — TV 에는 그림을 안 보여 줌, 👀 몰래 보기는 선생님만)
 //      → 🎬 그림 공개 쇼(모둠마다 그림을 그린 차례대로 다시 그리기 → 맞힌 답 → 제시어 공개) → 다음 판 … → 🏆 최종 결과·💰 MKL
 // 데이터: draw/{방} (방·판 진행), drawS/{방}/{판}/{모둠}/{획} (그림 — 크기가 커서 따로 둠, 필요할 때만 듣는다)
+import { howtoOnce, howtoBtn } from '../../js/howto.js';
 import { GAMES, hrefTo } from '../../js/series.js';
 import { connect, findCode, configFromCode, saveCode, isDemo } from '../../js/fb.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, unlockAudio } from '../../js/util.js';
@@ -79,7 +80,9 @@ function lobbyScreen() {
     if (!(await ask('이 방을 닫고 놀이 고르기로 갈까요?'))) return;
     if (H.unsub) { H.unsub(); H.unsub = null; } await H.api.remove(RP()).catch(() => { }); store('dr_host_room', null); location.href = hrefTo(GAMES[0], 'host.html', 'draw');
   } }, '← 다른 놀이 고르기');
-  app.append(...[header('🎨 이어그리기 · 대기실', '이어하기 시리즈', code), back,
+  const how = howtoBtn('draw', 't');
+  howtoOnce('draw', 't');
+  app.append(...[header('🎨 이어그리기 · 대기실', '이어하기 시리즈', code), h('div', { class: 'i-toprow' }, back, how),
     h('div', { class: 'lobby' },
       h('section', { class: 'panel join' }, qr, h('div', { class: 'big-code' }, code), h('div', { class: 'url' }, url),
         h('p', { class: 'hint' }, '아이패드로 QR을 찍거나 주소로 들어와요.'), isDemo() ? h('div', { class: 'demo-note' }, '🤖 체험 모드 — 가상 학생이 그리고 맞혀요.',

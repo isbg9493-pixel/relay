@@ -2,6 +2,7 @@
 // 🧩 한 글자씩: 내가 맡은 칸(몇 번째 글자)에 한 글자만 — 친구 글자는 안 보임(✔ 만). 다 모이면 모둠 완성
 // 🔤 주제 이어대기: 우리 모둠이 댄 낱말이 보이고, 내 차례에 정한 초 안에 낱말 하나 → 다음 친구
 // 모둠 아이패드 한 대 방식: 한 글자씩은 칸마다 '🙈 가리개', 이어대기는 차례 이름만 크게
+import { howtoOnce, howtoBtn } from '../../js/howto.js';
 import { GAMES, hrefTo, findGame } from '../../js/series.js';
 import { connect, findCode } from '../../js/fb.js';
 import { $, h, clear, store, teamColor, sfx, confetti, toast, ask, unlockAudio, range } from '../../js/util.js';
@@ -54,10 +55,11 @@ function codeScreen(err, noFb) {
           h('li', {}, h('i', {}, '🔤'), h('b', {}, '이어대기'), h('span', {}, '주제에 맞는 낱말을 차례로')),
           h('li', { class: 'fv' }, h('i', {}, '⏰'), h('b', {}, '시간 안에!'), h('span', {}, '못 대면 우리 모둠 끝'))))),
     h('div', { class: 'i-right' },
-      h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'say') }, '← 다른 놀이 고르기'),
+      h('div', { class: 'i-toprow' }, h('a', { class: 'link i-back', href: hrefTo(GAMES[0], 'index.html', 'say') }, '← 다른 놀이 고르기'), howtoBtn('say')),
       err ? h('p', { class: 'i-err' }, err) : null, box,
       h('a', { class: 'btn i-solo', href: '../solo.html?g=say' }, '🎮 혼자 연습하기 — 봇 친구들과 함께'))));
   if (!noFb && !matchMedia('(pointer:coarse)').matches) setTimeout(() => inp.focus(), 60);
+  howtoOnce('say');   // 📖 이 기기에서 처음이면 놀이 설명
 }
 let unsub = null;
 function stopWatch() { if (unsub) { unsub(); unsub = null; } if (ME.tick) { clearInterval(ME.tick); ME.tick = null; } }
@@ -155,7 +157,8 @@ function joinView(r) {
 }
 function waitView(r, t) {
   const c = cfgOf(r), api = ME.api, uid = api.uid;
-  const el = h('div', { class: 'wait' }, teamHead(r, t));
+  const el = h('div', { class: 'wait' }, teamHead(r, t), howtoBtn('say', 's', 'link ht-btn ht-wait'));
+  howtoOnce('say');   // QR 로 바로 들어온 친구도 처음 한 번
   if (c.mode === 'rep') {
     const seat = (r.seats || {})[t] || {};
     const mates = r.cls ? Object.values(r.cls).filter(m => m.t === t).sort((a, b) => a.o - b.o).map(m => m.n) : (arr(seat.names).length ? arr(seat.names) : range(c.repN).map(k => (k + 1) + '번'));

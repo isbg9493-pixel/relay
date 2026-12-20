@@ -5,6 +5,7 @@ import { GAMES, gameCard, hrefTo, findGame } from './series.js';
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
 import { check, isNumeric } from './check.js';
+import { howtoOnce, howtoBtn } from './howto.js';
 import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, feverLive, streakOf, stepWord, passMove } from './score.js';
 
 const app = $('#app');
@@ -98,7 +99,7 @@ function codeScreen(err, noFb) {
           h('li', {}, h('i', {}, '3'), h('b', {}, '내 차례!'), h('span', {}, '정해진 초 동안 최대한')),
           h('li', { class: 'fv' }, h('i', {}, '🔥'), h('b', {}, '피버타임'), h('span', {}, '5연속 정답이면 다른 모둠이 반 칸 뒤로'))))),
     h('div', { class: 'i-right' },
-      h('button', { class: 'link i-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'),
+      h('div', { class: 'i-toprow' }, h('button', { class: 'link i-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'), howtoBtn('relay')),
       err ? h('p', { class: 'i-err' }, err) : null,
       studentBox,
       h('a', { class: 'btn i-solo', href: 'solo.html?g=relay' }, '🎮 혼자 연습하기 — 봇 친구들과 함께')),
@@ -107,6 +108,7 @@ function codeScreen(err, noFb) {
       h('a', { class: 'btn small', href: 'host.html?demo=1' }, '🤖 혼자 체험'),
       h('a', { class: 'btn small ghost', href: keep('setup.html') }, '🔧 연결 안내'))));
   if (!noFb && !matchMedia('(pointer:coarse)').matches) setTimeout(() => inp.focus(), 60);
+  howtoOnce('relay');   // 📖 이 기기에서 처음이면 놀이 설명
 }
 let unsub = null;
 function stopWatch() { if (unsub) { unsub(); unsub = null; } if (ME.tick) { clearInterval(ME.tick); ME.tick = null; } }
@@ -226,7 +228,8 @@ function joinView(r) {
 }
 function waitView(r, t) {
   const c = cfgOf(r), api = ME.api, uid = ME.api.uid, n = arr(r.teams).length;
-  const el = h('div', { class: 'wait' }, teamHead(r, t));
+  const el = h('div', { class: 'wait' }, teamHead(r, t), howtoBtn('relay', 's', 'link ht-btn ht-wait'));
+  howtoOnce('relay');   // QR 로 바로 들어온 친구도 처음 한 번
   let mates;
   if (c.mode === 'rep') {
     const seat = (r.seats || {})[t] || {};

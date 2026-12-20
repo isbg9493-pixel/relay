@@ -5,6 +5,7 @@ import { connect, findCode, configFromCode, saveCode, isDemo } from './fb.js';
 import * as DEMO from './demo.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, mmss, unlockAudio } from './util.js';
 import { SUBJECTS, listUnits, build, gbInfo, gbReset, mySets, saveMySets, parseLines, toLines } from './bank.js';
+import { howtoOnce, howtoBtn } from './howto.js';
 import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, feverLive, cutRun, selfPts, stepWord, rungPts, livePts } from './score.js';
 import * as MKL from './mkl.js';
 
@@ -44,12 +45,15 @@ function gameScreen() {
     h('a', { class: 'btn small', href: hrefTo(GAMES[0], 'solo.html?g=' + g.k) }, '🎮 봇이랑 혼자 하기'),
     h('a', { class: 'btn small', href: hrefTo(g, 'host.html?demo=1') }, '🤖 봇끼리 구경'),
     h('a', { class: 'btn small', href: hrefTo(g, 'index.html?g=' + g.k + '&t=1'), target: '_blank', rel: 'noopener' }, '📱 학생 화면 보기'),
-    h('a', { class: 'btn small ghost', href: hrefTo(GAMES[0], 'setup.html') }, '🔧 연결 안내'));
+    howtoBtn(g.k, 't', 'btn small ghost'));
   const open = g => { if (g.k === 'relay') pickScreen(); else location.href = hrefTo(g, 'host.html'); };
   app.append(header('🔗 이어하기 놀이', '선생님 화면 — 오늘 할 놀이를 골라요'),
     h('div', { class: 'center-box gm-host' },
       h('div', { class: 'gm-list' }, GAMES.map(g => gameCard(g, { onclick: () => open(g), extra: tools(g) }))),
-      h('p', { class: 'hint' }, '학생은 같은 주소(QR)로 들어와 놀이를 고른 뒤 방 번호를 넣어요. 방 번호를 잘못된 놀이에 넣어도 맞는 놀이로 옮겨 줘요.')));
+      h('p', { class: 'hint' }, '학생은 같은 주소(QR)로 들어와 놀이를 고른 뒤 방 번호를 넣어요. 방 번호를 잘못된 놀이에 넣어도 맞는 놀이로 옮겨 줘요.'),
+      /* 🔧 연결은 세 놀이가 같은 Firebase·같은 연결 코드라 한 번만 안내 (2026-12-20) */
+      h('div', { class: 'gm-common' }, h('span', {}, '🔧 세 놀이는 ', h('b', {}, '같은 연결 코드 하나'), '를 함께 써요. 다른 반·다른 선생님은 한 번만 연결하면 세 놀이 모두 돼요.'),
+        h('a', { class: 'btn small', href: hrefTo(GAMES[0], 'setup.html') }, '🔧 연결 안내 (공통)'))));
 }
 function needCode(msg) {
   screen('code');
@@ -67,7 +71,9 @@ async function pickScreen() {
   screen('pick'); S3() && S3().idle();
   const body = h('div', { class: 'pick' });
   app.append(header('🪜 이어달리기', '문제 범위 고르기'), body);
-  if (!isDemo()) body.before(h('button', { class: 'link i-back pk-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'));
+  if (!isDemo()) body.before(h('div', { class: 'i-toprow pk-back' }, h('button', { class: 'link i-back', onclick: () => gameScreen() }, '← 다른 놀이 고르기'), howtoBtn('relay', 't')));
+  else body.before(h('div', { class: 'i-toprow pk-back' }, howtoBtn('relay', 't')));
+  howtoOnce('relay', 't');
   const tabs = h('div', { class: 'tabs' }), grades = h('div', { class: 'chips' }), units = h('div', { class: 'units' });
   const basket = h('div', { class: 'basket' }), preview = h('div', { class: 'preview' });
   const nq = stepper('모둠별 문제 수', H.nq, 5, 60, v => { H.nq = v; H.qs = null; drawBasket(); }, 5);

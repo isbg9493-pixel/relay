@@ -2,6 +2,7 @@
 // 대기실(QR·모둠·놀이 고르기·문제/주제·규칙) → 판 진행(모둠 카드) → 🎬 공개(한 글자씩: 글자 카드가 한 장씩 뒤집힘 / 이어대기: 모둠마다 댄 낱말)
 // → 📊 점수판 → 다음 판 … → 🏆 최종·💰 MKL
 // 데이터: say/{방}
+import { howtoOnce, howtoBtn } from '../../js/howto.js';
 import { GAMES, hrefTo } from '../../js/series.js';
 import { connect, findCode, configFromCode, saveCode, isDemo } from '../../js/fb.js';
 import { $, h, clear, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, unlockAudio } from '../../js/util.js';
@@ -79,7 +80,9 @@ function lobbyScreen() {
     if (!(await ask('이 방을 닫고 놀이 고르기로 갈까요?'))) return;
     if (H.unsub) { H.unsub(); H.unsub = null; } await H.api.remove(RP()).catch(() => { }); store('sy_host_room', null); location.href = hrefTo(GAMES[0], 'host.html', 'say');
   } }, '← 다른 놀이 고르기');
-  app.append(...[header('🗣️ 이어말하기 · 대기실', '이어하기 시리즈', code), back,
+  const how = howtoBtn('say', 't');
+  howtoOnce('say', 't');
+  app.append(...[header('🗣️ 이어말하기 · 대기실', '이어하기 시리즈', code), h('div', { class: 'i-toprow' }, back, how),
     h('div', { class: 'lobby' },
       h('section', { class: 'panel join' }, qr, h('div', { class: 'big-code' }, code), h('div', { class: 'url' }, url),
         h('p', { class: 'hint' }, '아이패드로 QR을 찍거나 주소로 들어와요.'), isDemo() ? h('div', { class: 'demo-note' }, '🤖 체험 모드 — 가상 학생이 함께해요.',
