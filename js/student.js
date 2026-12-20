@@ -5,7 +5,7 @@ import { GAMES, gameCard, hrefTo, findGame } from './series.js';
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
 import { check, isNumeric } from './check.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, feverLive, streakOf, stepWord } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, feverLive, streakOf, stepWord, passMove } from './score.js';
 
 const app = $('#app');
 const ME = { api: null, code: '', room: null, sig: '', tick: null, view: null, frac: null };
@@ -276,9 +276,10 @@ function runView(r, t) {
   const qBox = h('div', { class: 'qbox wq' }), picBox = h('div', { class: 'pic' }), hint = h('div', { class: 'cho' });
   const ansBox = h('div', { class: 'ans' }), prog = h('div', { class: 'prog' });
   const pass = h('div', { class: 'pass-ov' });   // 바통 터치 가림막
+  const backEl = h('div', { class: 'q-back', hidden: true });   // ⏭ 패스했다 돌아온 문제 표시
   const flash = h('div', { class: 'flash' });
-  const el = h('div', { class: 'run', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), who, timeEl, h('div', { class: 'qwrap' }, qBox, picBox, hint), ansBox, pass, flash);
-  let pos = -1, busy = false, kind = '', textInp = null, keyVal = '', keyShow = null, lastTick = -1;
+  const el = h('div', { class: 'run', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), who, timeEl, h('div', { class: 'qwrap' }, backEl, qBox, picBox, hint), ansBox, pass, flash);
+  let pos = -1, curQi = -1, busy = false, kind = '', textInp = null, keyVal = '', keyShow = null, lastTick = -1;
 
   function show() {
     room = ME.room; T = teamsOf(room.run)[t]; c = cfgOf(room);
@@ -287,9 +288,12 @@ function runView(r, t) {
     who.textContent = c.mode === 'rep' ? `🏃 지금 주자: ${runner.n || ''}` : '🏃 내 차례! 최대한 많이 풀어요';
     const sk = feverLive(c) ? streakOf(T, c.fvN).streak : 0;
     prog.textContent = `${T.pos}/${N}` + (sk >= 2 ? ` 🔥${sk}` : '');
-    if (T.pos === pos) return;
-    pos = T.pos; busy = false;
-    const q = arr(room.qs)[arr(T.ord)[pos]]; if (!q) return;
+    const qi = arr(T.ord)[T.pos];
+    if (T.pos === pos && qi === curQi) return;   // ⏭ 패스하면 pos 는 그대로고 문제(ord[pos])만 바뀐다
+    pos = T.pos; curQi = qi; busy = false;
+    const q = arr(room.qs)[qi]; if (!q) return;
+    const back = (T.pc || {})['q' + qi] || 0;
+    backEl.textContent = back ? `🔁 ${back}번 넘어갔다 돌아온 문제` : ''; backEl.hidden = !back;
     qBox.innerHTML = q.t; pretty(qBox);
     picBox.innerHTML = c.pic && q.v ? q.v : ''; picBox.hidden = !(c.pic && q.v);
     const useChoice = c.ans === 'choice' && q.o && q.o.length;
@@ -303,11 +307,11 @@ function runView(r, t) {
     if (kind === 'choice') {
       clear(ansBox);
       ansBox.append(h('div', { class: 'choices' + (q.o.length === 2 ? ' two' : '') }, q.o.map(o => { const b = h('button', { class: 'choice', onclick: () => submit(o) }); b.innerHTML = esc(o); pretty(b); return b; })),
-        h('button', { class: 'btn ghost pass-btn', onclick: () => submit('') }, '패스 ⏭'));
+        h('button', { class: 'btn ghost pass-btn', onclick: () => passQ() }, '패스 ⏭ 뒤로 보내기'));
     } else if (kind === 'text') {
       textInp = h('input', { class: 'inp big', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: '정답을 써요', enterkeyhint: 'done' });
       textInp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(textInp.value); } });
-      ansBox.append(h('div', { class: 'text-row' }, textInp, h('button', { class: 'btn pri', onclick: () => submit(textInp.value) }, '확인')), h('button', { class: 'btn ghost pass-btn', onclick: () => submit('') }, '패스 ⏭'));
+      ansBox.append(h('div', { class: 'text-row' }, textInp, h('button', { class: 'btn pri', onclick: () => submit(textInp.value) }, '확인')), h('button', { class: 'btn ghost pass-btn', onclick: () => passQ() }, '패스 ⏭ 뒤로 보내기'));
       setTimeout(() => textInp.focus(), 50);
     } else {
       const disp = h('div', { class: 'kdisp' });
@@ -317,7 +321,7 @@ function runView(r, t) {
       ansBox.append(disp, h('div', { class: 'keypad' }, keys.map(k => h('button', { class: 'key', onclick: () => press(k) }, k)),
         h('button', { class: 'key fn', onclick: () => press('␣'), title: '대분수 띄어쓰기 (예: 2 1/3)' }, '띄움'), h('button', { class: 'key fn', onclick: () => press('⌫') }, '⌫'),
         h('button', { class: 'key ok', onclick: () => submit(keyVal) }, '확인')),
-      h('button', { class: 'btn ghost pass-btn', onclick: () => submit('') }, '패스 ⏭'));
+      h('button', { class: 'btn ghost pass-btn', onclick: () => passQ() }, '패스 ⏭ 뒤로 보내기'));
       keyVal = ''; keyShow();
     }
   }
@@ -325,7 +329,7 @@ function runView(r, t) {
     if (busy) return;
     const now = api.now(); if (now < T.ta) return;
     v = String(v == null ? '' : v).trim();
-    if (v === '' && kind !== 'choice' && !(await ask('이 문제를 패스할까요? (틀린 것으로 쳐요)', '패스', '계속 풀기'))) return;
+    if (v === '') { toast('답을 쓰거나, 모르면 [패스 ⏭]를 눌러요', 1600); return; }
     busy = true;
     const myPos = pos, q = arr(ME.room.qs)[arr(T.ord)[myPos]], ok = check(q, v), N = arr(ME.room.qs).length, sec = c.sec;
     let after = null;
@@ -347,6 +351,25 @@ function runView(r, t) {
       sfx.fanfare(); confetti(); setTimeout(() => { flash.className = 'flash'; }, 1600);
     } else if (!c.sg) { flash.className = 'flash on ' + (ok ? 'ok' : 'no'); flash.innerHTML = ok ? (sk >= 2 ? `⭕<small>🔥 ${sk}연속!</small>` : '⭕') : '❌<small>정답: ' + esc(q.a) + '</small>'; (ok ? sfx.ok : sfx.no)(); setTimeout(() => { flash.className = 'flash'; }, ok ? 450 : 1100); }
     else sfx.climb();
+  }
+  /* ⏭ 패스: 틀린 것이 아니라 이 문제를 우리 모둠 문제 줄 맨 뒤로 — 다른 문제를 먼저 풀고, 이 문제는 돌고 돌아 다시 온다 */
+  async function passQ() {
+    if (busy) return;
+    const now = api.now(); if (now < T.ta) return;
+    const N = arr(ME.room.qs).length;
+    if (N - pos <= 1) { toast('마지막 남은 문제예요. 풀어 봐요!', 1800); return; }
+    busy = true;
+    const myPos = pos, sec = c.sec;
+    const res = await api.tx(P('run/T/' + t), cur => {
+      if (!cur) return cur;
+      if (c.mode === 'each') { const m = arr(cur.mem)[cur.turn]; if (!m || m.u !== uid) return; }
+      const tn = api.now(); if (tn < cur.ta || tn > cur.ta + sec * 1000 + 1500) return;
+      return passMove(cur, myPos);
+    }).catch(() => ({ committed: false }));
+    if (!res.committed) { busy = false; return; }
+    sfx.slip && sfx.slip();
+    flash.className = 'flash on pv'; flash.innerHTML = '⏭<small>이 문제는 뒤로! 다시 돌아와요</small>';
+    setTimeout(() => { flash.className = 'flash'; }, 650);
   }
   function tick() {
     const room = ME.room; if (!room || !T) return;

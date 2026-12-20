@@ -258,3 +258,10 @@
   .intro.gm .gm-txt b::after { width: 28px; height: 28px; font-size: .75rem; border-width: 2px; }
   .intro.gm .gm-art { flex-basis: 40%; }
 }
+
+/* ⏭ 패스 = 문제를 뒤로 보내기 (2026-12-20) — 틀림(빨강)과 다르게 하늘색 */
+.flash.pv { background: rgba(70, 150, 230, .22); }
+.flash.pv small { background: #e6f2ff; border-color: #4696e6; }
+.q-back { display: block; width: fit-content; margin: 0 auto 8px; padding: 3px 12px; border-radius: 12px; background: #e6f2ff; border: 2px solid #4696e6; color: #1b3f66; font-size: 15px; font-weight: 700; }
+
+.q-back[hidden] { display: none; }

@@ -94,3 +94,18 @@ export function results(room) {
 
 // 지금 이 팀이 문제를 다 풀었고(자가 채점이면 채점까지) 끝났나
 export const teamFinished = (t, cfg) => !!(t && t.done && (!cfg.sg || t.gd));
+
+/* ⏭ 패스 (2026-12-20, 광호 선생님: "내가 풀 수 있는 문제를 푸는 것이 포인트") — 지금 문제를 이 모둠 문제 줄(ord)의 맨 뒤로 보낸다.
+ * 문제는 없어지지 않고 돌고 돌아 다시 온다. 답 기록 a 는 '몇 번째로 푼 문제' 자리(pos) 기준이라 pos 앞쪽은 그대로다.
+ * 틀린 것으로 치지 않고 연속 정답(피버)도 끊지 않는다. 남은 문제가 하나뿐이면 못 넘긴다.
+ * transaction 안에서 부른다: 바꿨으면 cur, 아니면 undefined. pc = 문제 번호별 넘긴 횟수(화면 '🔁 n번 돌아온 문제') */
+export function passMove(cur, myPos) {
+  if (!cur || cur.done || cur.pos !== myPos) return;
+  const ord = arr(cur.ord).slice();
+  if (ord.length - myPos <= 1) return;
+  const [qi] = ord.splice(myPos, 1); ord.push(qi);
+  cur.ord = ord;
+  cur.pc = cur.pc || {}; cur.pc['q' + qi] = (cur.pc['q' + qi] || 0) + 1;
+  cur.ps = (cur.ps || 0) + 1;
+  return cur;
+}

@@ -2,6 +2,7 @@
 // 가상 학생이 모둠에 들어오고, 자기 차례가 되면 1.5~4초마다 문제를 푼다(모둠마다 정답률이 조금씩 다름).
 // 자가 채점 모드면 다 푼 뒤 스스로 O·X 도 매긴다. 학생 화면과 같은 transaction 규칙으로 쓴다.
 import { check } from './check.js';
+import { passMove } from './score.js';
 
 const NAMES = ['가온', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '하늘', '보라', '소라', '이슬', '한별', '누리', '들찬', '해솔', '시우', '도담', '예솔'];
 const ACC = [0.86, 0.62, 0.74, 0.55, 0.8, 0.68, 0.9, 0.6];
@@ -43,6 +44,11 @@ export function botTick(api, code, room) {
     next[key] = Infinity;
     const q = qs[arr(T.ord)[T.pos]]; if (!q) return;
     const good = Math.random() < ACC[i % ACC.length];
+    if (!good && Math.random() < 0.4 && N - T.pos > 1) {   // ⏭ 봇도 모르는 문제는 가끔 패스(문제 줄 맨 뒤로)
+      const myP = T.pos;
+      api.tx(`rooms/${code}/run/T/${i}`, cur => { const tn = api.now(); if (!cur || tn < cur.ta || tn > cur.ta + cfg.sec * 1000) return; return passMove(cur, myP); }).catch(() => { });
+      return;
+    }
     const wrong = (q.o || []).find(o => o !== q.a) || '모르겠어';
     const v = good ? q.a : wrong, ok = check(q, v), myPos = T.pos;
     api.tx(`rooms/${code}/run/T/${i}`, cur => {
