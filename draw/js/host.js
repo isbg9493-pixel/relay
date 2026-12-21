@@ -7,6 +7,7 @@ import { GAMES, hrefTo } from '../../js/series.js';
 import { connect, findCode, configFromCode, saveCode, isDemo } from '../../js/fb.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, unlockAudio } from '../../js/util.js';
 import * as MKL from '../../js/mkl.js';
+import { teamMembers, leaderKey, hostMems, keepOrd } from '../../js/order.js';
 import { TOPICS, TOPIC_KEYS, poolOf } from './words.js';
 import { DEFAULT_CFG, HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, okOf, roundScores, totals, ranked, strokesOf } from './game.js';
 import { makeBoard, replay } from './canvas.js';
@@ -104,7 +105,7 @@ function lobbyScreen() {
   async function manual(n) {
     n = Math.max(2, Math.min(8, n)); manualN = n;
     const r = H.room, old = arr(r.teams), teams = range(n).map(i => ({ n: (old[i] && !r.cls ? old[i].n : (i + 1) + '모둠') }));
-    const up = { teams, cls: null };
+    const up = { teams, cls: null, ord: null };
     Object.entries(r.players || {}).forEach(([u, p]) => { if (p.hs || (p.t != null && p.t >= n)) up['players/' + u + '/t'] = -1; if (p.hs) up['players/' + u + '/hs'] = null; });
     Object.keys(r.seats || {}).forEach(t => { if (+t >= n) up['seats/' + t] = null; });
     await api.update(RP(), up);
@@ -115,7 +116,7 @@ function lobbyScreen() {
     if (!g) return;
     if (!g.teams.length) return toast(kind === 'groups' ? '체크보드에 이번 달 모둠이 없어요. 무작위로 나눠 보세요.' : '체크보드 명단이 비어 있어요.');
     const cls = {}; g.teams.forEach((t, ti) => t.mem.forEach((m, o) => { cls[m.s] = { n: m.n, t: ti, o }; }));
-    const up = { teams: g.teams.map(t => ({ n: t.n })), cls, seats: null };
+    const up = { teams: g.teams.map(t => ({ n: t.n })), cls, seats: null, ord: null };
     Object.entries(H.room.players || {}).forEach(([u, p]) => { up['players/' + u + '/t'] = p.hs && cls[p.hs] ? cls[p.hs].t : -1; if (p.hs && !cls[p.hs]) up['players/' + u + '/hs'] = null; });
     await api.update(RP(), up);
     manualN = g.teams.length;
@@ -167,18 +168,18 @@ function lobbyScreen() {
     const r = H.room, c = cfgOf(r), teams = arr(r.teams), players = r.players || {}, cls = r.cls || null, n = teams.length;
     nTeam.textContent = `${n}모둠` + (cls ? ' · 체크보드 명단' : ''); clear(teamsBox);
     teams.forEach((t, i) => {
-      const inTeam = Object.entries(players).filter(([, p]) => p.t === i).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
       const seat = (r.seats || {})[i];
-      let mem;
-      if (cls) mem = Object.entries(cls).filter(([, m]) => m.t === i).sort((a, b) => a[1].o - b[1].o).map(([sid, m]) => ({ n: m.n, on: c.mode === 'each' ? inTeam.some(([, p]) => p.hs === sid && p.on !== false) : !!seat }));
-      else if (c.mode === 'rep') mem = (arr(seat && seat.names).length ? arr(seat.names) : range(c.repN).map(k => (k + 1) + '번')).map(nm => ({ n: nm, on: !!seat }));
-      else mem = inTeam.map(([u, p]) => ({ n: p.n, on: p.on !== false, u }));
+      // 🔢 순서(◀▶)·👑 대표 (js/order.js) — 판마다 첫 사람은 여기서 한 칸씩 돌아간다
+      const list = teamMembers(r, i, c.mode, c.repN, '번'), ld = c.mode === 'each' ? leaderKey(r, i, list) : null;
       teamsBox.append(h('div', { class: 'tcard', style: { '--c': teamColor(i, n) } },
         h('input', { class: 'tname', value: t.n, maxlength: 8, onchange: e => api.update(RP('teams/' + i), { n: e.target.value.trim().slice(0, 8) || (i + 1) + '모둠' }) }),
         c.mode === 'rep' ? h('div', { class: 'seat' + (seat ? ' on' : '') }, seat ? '📱 기기 연결됨' : '📱 기기 기다리는 중') : null,
-        h('div', { class: 'mems' }, mem.length ? mem.map((m, k) => h('span', { class: 'mem' + (m.on ? ' on' : '') }, (cls || c.mode === 'rep' ? (k + 1) + '. ' : '') + m.n,
-          m.u ? h('button', { class: 'x', title: '내보내기', onclick: async () => { if (await ask(`${m.n} 학생을 내보낼까요?`)) api.remove(RP('players/' + m.u)); } }, '✕') : null)) : h('span', { class: 'hint' }, '아직 없어요'))));
+        hostMems({ list, ld, showLd: c.mode === 'each',
+          onMove: ks => api.set(RP('ord/' + i), ks),
+          onLeader: k => api.update(RP('teams/' + i), { ld: k }),
+          onKick: async m => { if (await ask(`${m.n} 학생을 내보낼까요?`)) api.remove(RP('players/' + m.u)); } })));
     });
+    teamsBox.append(h('p', { class: 'hint ord-help' }, c.mode === 'each' ? '◀▶ 로 그리는 순서를 바꿔요 · ♡ 를 누르면 👑 대표 — 대표 학생도 자기 아이패드에서 순서를 정할 수 있어요.' : '◀▶ 로 그리는 순서를 바꿔요 — 모둠 아이패드에서도 바꿀 수 있어요.'));
     const loose = Object.entries(players).filter(([, p]) => p.t == null || p.t < 0 || p.t >= n);
     if (loose.length && c.mode === 'each') teamsBox.append(h('div', { class: 'hint' }, '모둠을 고르는 중: ' + loose.map(([, p]) => p.n).join(', ')));
   }
@@ -190,18 +191,10 @@ function lobbyScreen() {
     const r = H.room, c = cfgOf(r), teams = arr(r.teams), players = r.players || {}, cls = r.cls || null;
     const mem0 = [], keep = [];
     teams.forEach((t, i) => {
-      let mem = [];
-      if (c.mode === 'each') {
-        const ps = Object.entries(players).filter(([, p]) => p.t === i);
-        if (cls) ps.sort((a, b) => ((cls[a[1].hs] || {}).o ?? 99) - ((cls[b[1].hs] || {}).o ?? 99) || (a[1].at || 0) - (b[1].at || 0));
-        else ps.sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
-        mem = ps.map(([u, p]) => ({ u, n: p.n }));
-      } else {
-        const seat = (r.seats || {})[i]; if (!seat) return;
-        if (cls) mem = Object.values(cls).filter(m => m.t === i).sort((a, b) => a.o - b.o).map(m => ({ n: m.n }));
-        else if (arr(seat.names).length) mem = arr(seat.names).map(nm => ({ n: nm }));
-        else mem = range(c.repN).map(k => ({ n: (k + 1) + '번' }));
-      }
+      let mem;
+      const list = teamMembers(r, i, c.mode, c.repN, '번');   // 🔢 정한 순서 그대로
+      if (c.mode === 'each') mem = list.filter(m => m.u && players[m.u]).map(m => ({ u: m.u, n: players[m.u].n }));
+      else { if (!(r.seats || {})[i]) return; mem = list.map(m => ({ n: m.n })); }
       if (mem.length < 2) return;   // 한 명이면 그릴 사람과 맞힐 사람이 같아져서 뺀다
       keep.push(i); mem0.push(mem);
     });
@@ -213,6 +206,7 @@ function lobbyScreen() {
       Object.entries(players).forEach(([u, p]) => { up['players/' + u + '/t'] = keep.indexOf(p.t); });
       if (cls) { const nc = {}; Object.entries(cls).forEach(([s, m]) => { const k = keep.indexOf(m.t); if (k >= 0) nc[s] = Object.assign({}, m, { t: k }); }); up.cls = nc; }
       const seats = {}; keep.forEach((i, k) => { if ((r.seats || {})[i]) seats[k] = r.seats[i]; }); up.seats = seats;
+      up.ord = keepOrd(r, keep);
     }
     Object.assign(up, roundUp(1, mem0, c, r.used));
     await api.update(RP(), up);

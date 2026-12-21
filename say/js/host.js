@@ -7,6 +7,7 @@ import { GAMES, hrefTo } from '../../js/series.js';
 import { connect, findCode, configFromCode, saveCode, isDemo } from '../../js/fb.js';
 import { $, h, clear, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, unlockAudio } from '../../js/util.js';
 import * as MKL from '../../js/mkl.js';
+import { teamMembers, leaderKey, hostMems, keepOrd } from '../../js/order.js';
 import { CHAIN, CHAIN_KEYS, QUIZ_CAT, sylPool, topicKeyOf } from './words.js';
 import { DEFAULT_CFG, HD, arr, cfgOf, teamsOf, slotsOf, sylSec, wordOf, filled, sylOk, wordState, roundScores, totals, ranked, speedBonus } from './game.js';
 import * as DEMO from './demo.js';
@@ -105,7 +106,7 @@ function lobbyScreen() {
   async function manual(n) {
     n = Math.max(2, Math.min(8, n)); manualN = n;
     const r = H.room, old = arr(r.teams), teams = range(n).map(i => ({ n: (old[i] && !r.cls ? old[i].n : (i + 1) + '모둠') }));
-    const up = { teams, cls: null };
+    const up = { teams, cls: null, ord: null };
     Object.entries(r.players || {}).forEach(([u, p]) => { if (p.hs || (p.t != null && p.t >= n)) up['players/' + u + '/t'] = -1; if (p.hs) up['players/' + u + '/hs'] = null; });
     Object.keys(r.seats || {}).forEach(t => { if (+t >= n) up['seats/' + t] = null; });
     await api.update(RP(), up);
@@ -116,7 +117,7 @@ function lobbyScreen() {
     if (!g) return;
     if (!g.teams.length) return toast(kind === 'groups' ? '체크보드에 이번 달 모둠이 없어요. 무작위로 나눠 보세요.' : '체크보드 명단이 비어 있어요.');
     const cls = {}; g.teams.forEach((t, ti) => t.mem.forEach((m, o) => { cls[m.s] = { n: m.n, t: ti, o }; }));
-    const up = { teams: g.teams.map(t => ({ n: t.n })), cls, seats: null };
+    const up = { teams: g.teams.map(t => ({ n: t.n })), cls, seats: null, ord: null };
     Object.entries(H.room.players || {}).forEach(([u, p]) => { up['players/' + u + '/t'] = p.hs && cls[p.hs] ? cls[p.hs].t : -1; if (p.hs && !cls[p.hs]) up['players/' + u + '/hs'] = null; });
     await api.update(RP(), up);
     manualN = g.teams.length;
@@ -180,18 +181,18 @@ function lobbyScreen() {
     const r = H.room, c = cfgOf(r), teams = arr(r.teams), players = r.players || {}, cls = r.cls || null, n = teams.length;
     nTeam.textContent = `${n}모둠` + (cls ? ' · 체크보드 명단' : ''); clear(teamsBox);
     teams.forEach((t, i) => {
-      const inTeam = Object.entries(players).filter(([, p]) => p.t === i).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
       const seat = (r.seats || {})[i];
-      let mem;
-      if (cls) mem = Object.entries(cls).filter(([, m]) => m.t === i).sort((a, b) => a[1].o - b[1].o).map(([sid, m]) => ({ n: m.n, on: c.mode === 'each' ? inTeam.some(([, p]) => p.hs === sid && p.on !== false) : !!seat }));
-      else if (c.mode === 'rep') mem = (arr(seat && seat.names).length ? arr(seat.names) : range(c.repN).map(k => (k + 1) + '번')).map(nm => ({ n: nm, on: !!seat }));
-      else mem = inTeam.map(([u, p]) => ({ n: p.n, on: p.on !== false, u }));
+      // 🔢 순서(◀▶)·👑 대표 (js/order.js) — 판마다 첫 사람은 여기서 한 칸씩 돌아간다
+      const list = teamMembers(r, i, c.mode, c.repN, '번'), ld = c.mode === 'each' ? leaderKey(r, i, list) : null;
       teamsBox.append(h('div', { class: 'tcard', style: { '--c': teamColor(i, n) } },
         h('input', { class: 'tname', value: t.n, maxlength: 8, onchange: e => api.update(RP('teams/' + i), { n: e.target.value.trim().slice(0, 8) || (i + 1) + '모둠' }) }),
         c.mode === 'rep' ? h('div', { class: 'seat' + (seat ? ' on' : '') }, seat ? '📱 기기 연결됨' : '📱 기기 기다리는 중') : null,
-        h('div', { class: 'mems' }, mem.length ? mem.map((m, k) => h('span', { class: 'mem' + (m.on ? ' on' : '') }, (cls || c.mode === 'rep' ? (k + 1) + '. ' : '') + m.n,
-          m.u ? h('button', { class: 'x', title: '내보내기', onclick: async () => { if (await ask(`${m.n} 학생을 내보낼까요?`)) api.remove(RP('players/' + m.u)); } }, '✕') : null)) : h('span', { class: 'hint' }, '아직 없어요'))));
+        hostMems({ list, ld, showLd: c.mode === 'each',
+          onMove: ks => api.set(RP('ord/' + i), ks),
+          onLeader: k => api.update(RP('teams/' + i), { ld: k }),
+          onKick: async m => { if (await ask(`${m.n} 학생을 내보낼까요?`)) api.remove(RP('players/' + m.u)); } })));
     });
+    teamsBox.append(h('p', { class: 'hint ord-help' }, c.mode === 'each' ? '◀▶ 로 말하는 순서를 바꿔요 · ♡ 를 누르면 👑 대표 — 대표 학생도 자기 아이패드에서 순서를 정할 수 있어요.' : '◀▶ 로 말하는 순서를 바꿔요 — 모둠 아이패드에서도 바꿀 수 있어요.'));
     const loose = Object.entries(players).filter(([, p]) => p.t == null || p.t < 0 || p.t >= n);
     if (loose.length && c.mode === 'each') teamsBox.append(h('div', { class: 'hint' }, '모둠을 고르는 중: ' + loose.map(([, p]) => p.n).join(', ')));
   }
@@ -203,18 +204,10 @@ function lobbyScreen() {
     const r = H.room, c = cfgOf(r), teams = arr(r.teams), players = r.players || {}, cls = r.cls || null;
     const mem0 = [], keep = [];
     teams.forEach((t, i) => {
-      let mem = [];
-      if (c.mode === 'each') {
-        const ps = Object.entries(players).filter(([, p]) => p.t === i);
-        if (cls) ps.sort((a, b) => ((cls[a[1].hs] || {}).o ?? 99) - ((cls[b[1].hs] || {}).o ?? 99) || (a[1].at || 0) - (b[1].at || 0));
-        else ps.sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
-        mem = ps.map(([u, p]) => ({ u, n: p.n }));
-      } else {
-        const seat = (r.seats || {})[i]; if (!seat) return;
-        if (cls) mem = Object.values(cls).filter(m => m.t === i).sort((a, b) => a.o - b.o).map(m => ({ n: m.n }));
-        else if (arr(seat.names).length) mem = arr(seat.names).map(nm => ({ n: nm }));
-        else mem = range(c.repN).map(k => ({ n: (k + 1) + '번' }));
-      }
+      let mem;
+      const list = teamMembers(r, i, c.mode, c.repN, '번');   // 🔢 정한 순서 그대로
+      if (c.mode === 'each') mem = list.filter(m => m.u && players[m.u]).map(m => ({ u: m.u, n: players[m.u].n }));
+      else { if (!(r.seats || {})[i]) return; mem = list.map(m => ({ n: m.n })); }
       if (!mem.length) return;
       keep.push(i); mem0.push(mem);
     });
@@ -227,6 +220,7 @@ function lobbyScreen() {
       Object.entries(players).forEach(([u, p]) => { up['players/' + u + '/t'] = keep.indexOf(p.t); });
       if (cls) { const nc = {}; Object.entries(cls).forEach(([s, m]) => { const k = keep.indexOf(m.t); if (k >= 0) nc[s] = Object.assign({}, m, { t: k }); }); up.cls = nc; }
       const seats = {}; keep.forEach((i, k) => { if ((r.seats || {})[i]) seats[k] = r.seats[i]; }); up.seats = seats;
+      up.ord = keepOrd(r, keep);
     }
     Object.assign(up, roundUp(1, mem0, c, r.used));
     await api.update(RP(), up);
@@ -364,34 +358,42 @@ function showScreen() {
 
   function drawTabs() {
     clear(tabs);
-    if (kind === 'syl') T.forEach((t, i) => tabs.append(h('button', { class: 'sh-tab' + (i === idx ? ' on' : '') + (revealed[i] ? ' seen' : ''), style: { '--c': teamColor(i, n) }, onclick: () => openSyl(i) },
-      tName(H.room, i), revealed[i] ? (sylOk(arr(cur().T)[i], Hs0.q) ? ' ✅' : ' ❌') : '')));
+    if (kind === 'syl') tabs.append(h('button', { class: 'sh-tab' + (idx === 0 ? ' on' : '') + (revealed.all ? ' seen' : ''), onclick: () => openAll(true) }, '🧩 모든 모둠 답'));
     else tabs.append(h('button', { class: 'sh-tab' + (idx === 0 ? ' on' : ''), onclick: openChain }, '🔤 모둠별 낱말'));
     tabs.append(h('button', { class: 'sh-tab score' + (idx === -1 ? ' on' : ''), onclick: board }, '📊 점수판'));
   }
-  // 🧩 한 모둠씩: 글자 카드가 한 장씩 뒤집힘 → 낱말 → 판정 → (정해진 정답이면) 정답 공개
-  function openSyl(i, quiet) {
-    stopAll(); idx = i; drawTabs(); clear(stage);
-    const t = T[i], q = Hs0.q, mem = arr(t.mem), sl = arr(t.slots);
-    const cards = sl.map((k, j) => h('div', { class: 'sy-flip' }, h('small', {}, (mem[k] || {}).n || ''), h('div', { class: 'sy-fc' }, h('div', { class: 'f back' }, j + 1), h('div', { class: 'f front' }, (t.v && t.v[j]) || '□'))));
-    const info = h('div', { class: 'sy-res' });
-    stage.append(h('div', { class: 'sy-team', style: { '--c': teamColor(i, n) } }, tName(H.room, i)),
-      h('div', { class: 'sy-q small' }, q.t, h('span', {}, ` (${q.n}글자)`)),
-      h('div', { class: 'sy-cards' }, cards), info);
-    const step = quiet || revealed[i] ? 0 : 900;
-    cards.forEach((cEl, j) => later(() => { cEl.classList.add('on'); if (step) sfx.climb(); }, step * (j + 1)));
-    later(() => {
-      revealed[i] = 1; drawTabs();
-      const now = arr(cur().T)[i] || t, ok = sylOk(now, q), word = wordOf(t, q.n);
-      clear(info);
-      info.append(...[h('div', { class: 'sh-verdict ' + (ok ? 'ok' : 'no') }, ok ? '⭕ 정답!' : '❌ 아쉬워요'),
-        !ok && q.a ? h('div', { class: 'sh-word' }, h('small', {}, '정답'), h('div', {}, q.a)) : null,
-        !q.a ? h('p', { class: 'hint' }, ok ? `“${word}” — ${(CHAIN[q.tk] || {}).name || ''} 목록에 있어요` : `“${word}” 는 목록에 없어요. 맞는 낱말이면 ✅ 를 눌러요`) : null,
-        h('div', { class: 'row c' },
-          h('button', { class: 'btn small', onclick: async () => { await api.set(RP('hist/r' + rn + '/T/' + i + '/okT'), !ok); openSyl(i, true); } }, ok ? '❌ 틀린 걸로' : '✅ 정답으로 인정'),
-          i < T.length - 1 ? h('button', { class: 'btn pri', onclick: () => openSyl(i + 1) }, '다음 모둠 ▶') : h('button', { class: 'btn pri', onclick: board }, '📊 점수판 ▶'))].filter(Boolean));
-      if (step) { (ok ? sfx.fanfare : sfx.no)(); if (ok) confetti(90); }
-    }, step * (sl.length + 1) + (step ? 400 : 0));
+  // 🧩 모든 모둠 한꺼번에 (2026-12-21 — 예전엔 한 모둠씩이라 느렸다): 모든 모둠의 j번째 글자 카드가 같이 뒤집힘 → 모둠마다 낱말·⭕/❌ → 정답
+  function openAll(quiet) {
+    stopAll(); idx = 0; drawTabs(); clear(stage);
+    const q = Hs0.q, step = quiet || revealed.all ? 0 : 750, L = Math.max(1, ...T.map(t => arr(t.slots).length || q.n || 1));
+    const rows = T.map((t, i) => {
+      const mem = arr(t.mem), sl = arr(t.slots);
+      const cards = sl.map((k, j) => h('div', { class: 'sy-flip' }, h('small', {}, (mem[k] || {}).n || ''), h('div', { class: 'sy-fc' }, h('div', { class: 'f back' }, j + 1), h('div', { class: 'f front' }, (t.v && t.v[j]) || '□'))));
+      const res = h('div', { class: 'sa-res' });
+      return { t, i, cards, res, el: h('div', { class: 'sa-row', style: { '--c': teamColor(i, n) } }, h('div', { class: 'sa-tn' }, tName(H.room, i)), h('div', { class: 'sy-cards sa-cards' }, cards), res) };
+    });
+    const ans = h('div', { class: 'sa-ans' });
+    stage.append(h('div', { class: 'sy-q small' }, q.t, h('span', {}, ` (${q.n}글자)`)),
+      h('div', { class: 'sa-list' + (T.length >= 4 ? ' many' : '') }, rows.map(x => x.el)), ans);
+    for (let j = 0; j < L; j++) later(() => { rows.forEach(x => x.cards[j] && x.cards[j].classList.add('on')); if (step) sfx.climb(); }, step * (j + 1));
+    const verdicts = () => {
+      revealed.all = 1; drawTabs();
+      let any = 0;
+      rows.forEach(x => {
+        const now = arr(cur().T)[x.i] || x.t, ok = sylOk(now, q), word = wordOf(x.t, q.n);
+        if (ok) any++;
+        x.el.classList.toggle('ok', ok); x.el.classList.toggle('no', !ok);
+        clear(x.res);
+        x.res.append(...[h('b', { class: 'sa-v ' + (ok ? 'ok' : 'no') }, ok ? '⭕' : '❌'),
+          !q.a && !ok ? h('small', { class: 'hint' }, `“${word}” 목록에 없음`) : null,
+          h('button', { class: 'btn small', onclick: async () => { await api.set(RP('hist/r' + rn + '/T/' + x.i + '/okT'), !ok); verdicts(); } }, ok ? '❌ 틀림' : '✅ 인정')].filter(Boolean));
+      });
+      clear(ans);
+      ans.append(q.a ? h('div', { class: 'sh-word' }, h('small', {}, '정답'), h('div', {}, q.a)) : h('p', { class: 'hint' }, `주제: ${(CHAIN[q.tk] || {}).name || ''} — ${q.n}글자 낱말이면 정답. 맞는 낱말이면 ✅ 를 눌러요`),
+        h('div', { class: 'row c' }, h('button', { class: 'btn pri big', onclick: board }, '📊 점수판 ▶')));
+      return any;
+    };
+    later(() => { const any = verdicts(); if (step) { (any ? sfx.fanfare : sfx.no)(); if (any) confetti(90); } }, step * (L + 1) + (step ? 400 : 0));
   }
   // 🔤 모둠별 낱말: 낱말을 눌러 ⭕/❌ — 점수는 바로 바뀜
   function openChain() {
@@ -430,7 +432,7 @@ function showScreen() {
   }
   // 판정을 고치면 지금 보고 있는 화면만 다시
   H.draw = () => { if (idx === -1) board(); else if (kind === 'chain') openChain(); else drawTabs(); };
-  if (kind === 'syl') openSyl(0); else openChain();
+  if (kind === 'syl') openAll(); else openChain();
 }
 
 /* ================= ④ 최종 결과 ================= */

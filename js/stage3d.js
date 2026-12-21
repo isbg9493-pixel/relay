@@ -78,6 +78,8 @@ function buildWorld() {
 }
 
 /* ---------- 사다리 ---------- */
+// 왼쪽 눈금판·20% 점선 — 2026-12-21 숨김(캐릭터가 점수 사이를 천천히 오르내려서 눈금과 안 맞아 보였다). 다시 보이려면 SCALE = true
+const SCALE = false;
 // 왼쪽 눈금판: 0% ~ 100% (모드에 따라 제목만 바뀐다)
 function boardTex(title, max) {   // max 가 있으면 눈금을 % 대신 그 수의 0~max 로 (점수·문제 수)
   return canvasTex(256, 1024, (c, w, hh) => {
@@ -119,11 +121,11 @@ function buildLadders(n) {
   }
   // 20% 마다 가로 점선 (전체 폭)
   const lineM = basic(0xffffff, { transparent: true, opacity: 0.35, depthWrite: false });
-  for (let k = 2; k <= 10; k += 2) g.add(mesh(new THREE.BoxGeometry(W + 1.6, 0.035, 0.02), lineM, 0, LH * k / 10, -0.35));
+  if (SCALE) for (let k = 2; k <= 10; k += 2) g.add(mesh(new THREE.BoxGeometry(W + 1.6, 0.035, 0.02), lineM, 0, LH * k / 10, -0.35));
   // 왼쪽 눈금판
   const bm = basic(0xffffff, { map: boardTex(S.boardTitle || '점수', S.boardMax) });
   const board = mesh(new THREE.BoxGeometry(1.5, LH + 1.6, 0.12), [toon(0xc98a4b), toon(0xc98a4b), toon(0xc98a4b), toon(0xc98a4b), bm, toon(0xc98a4b)], -W / 2 - 0.9, (LH + 1.6) / 2 - 0.35, -0.2);
-  g.add(board); S.board = { m: board, mat: bm };
+  board.visible = SCALE; g.add(board); S.board = { m: board, mat: bm };
   scene.add(g);
 }
 /* ---------- 🏃 이어달리기 트랙 (타원, 2026-12-20) ----------
@@ -357,7 +359,12 @@ Stage3D.race = function (rows, meta) {
     // 사다리 뒤쪽에 매달려 가로대 너머로 얼굴이 보이게(예전 tz 0.42 = 사다리 앞에 서 있었다)
     c.tx = L.x; c.tz = -0.5; c.onLadder = true; c.step = -1; c.tyaw = 0; c.tsc = Math.min(1.15, S.sp / 2.4); c.tdim = 0; c.tagOn = true;
     const h = Math.max(0, Math.min(1, r.h || 0));
-    c.ty = h * LH;
+    // 🪜 멈추지 않는 오르기(2026-12-21, 트랙 pace 와 같은 코드): 점수 자리(tph)까지는 또박또박, 그 뒤로는 한 문제 몫 안에서 천천히 위로
+    if (S.racing !== true || c.lh == null) { c.lh = 0; c.mom = 0; c.lastH = null; }
+    if (c.lastH != null && h > c.lastH + 1e-6) c.mom = Math.min(1.5, (c.mom || 0) + 0.6);
+    if (c.lastH != null && h < c.lastH - 1e-6) c.lh = Math.min(c.lh, h);   // 피버로 내려가면 바로 그 자리로 미끄러짐
+    c.lastH = h; c.tph = h; c.ldDone = !!r.done;
+    if (r.done) { c.lh = h; c.ty = h * LH; }
     if (r.dir > 0) { c.boost = 1; } if (r.dir < 0) { c.slipT = 1.1; }
     const lead = h > 0 && h === best && rows.length > 1;
     c.crown.visible = !!r.done && r.done === 1;
@@ -370,6 +377,8 @@ Stage3D.race = function (rows, meta) {
   S.wide = { p: [0, LH * 0.62, fitDist(W, LH + 9.6) + 1.2], l: [0, LH * 0.6, 0], s: [0, 0.03] };
   direct(rows);
 };
+/** 📈 지금 화면에 보이는 자리(0~1) — host 의 모둠 카드 진행 막대가 캐릭터와 같이 천천히 움직이게 (2026-12-21) */
+Stage3D.shown = function (i) { const c = S.chars && S.chars[i]; if (!c || S.mode !== 'race') return null; return S.stage === 'track' ? (c.fin ? 1 : c.pr || 0) : (c.lh != null ? c.lh : c.y / LH); };
 /** 🏃 트랙: h 만큼 한 바퀴를 돈다. 다 풀면 안쪽 잔디(도착선 옆)에서 응원, 바통 터치 중이면 제자리 콩콩 */
 function raceTrack(rows) {
   const n = S.n, best = Math.max(0, ...rows.map((r) => r.h || 0)), zc = trackZ(n);
@@ -563,6 +572,10 @@ function frame() {
       c.runT = true;   // 경기 중엔 늘 달림
     } else { c.x = lerp(c.x, c.tx, k); c.z = lerp(c.z, c.tz, k); c.runT = false; }
     if (c.step >= 0) c.ty = S.steps[c.step].h;
+    if (c.onLadder && S.mode === 'race' && !c.ldDone && c.tph != null) {
+      c.lh = pace(c, c.lh * LH, c.tph * LH, dt, { sprint: 3.2, cruise: 0.16 * pFac(S.chars.indexOf(c)), cap: 0.9 * (S.stepF || 0.05) * LH, back: 5.5, hi: (c.tph >= 1 ? 1 : 0.985) * LH }) / LH;
+      c.ty = c.lh * LH;
+    }
     if (c.onLadder) {
       // 사다리: 오를 때는 한 칸씩 또박또박(빠르게), 미끄러질 때는 쭉 (조금 더 빠르게)
       const d = c.ty - c.y, sp = d > 0 ? 3.2 : 5.5;

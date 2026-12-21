@@ -64,7 +64,8 @@
       if (st === 'lobby') {
         if (!joined) { want = 'me'; msg = '📱 내 이름을 쓰고 우리 모둠을 눌러요 (나머지는 봇 친구들이에요 🤖)'; }
         else { want = 'tv'; msg = '📺 TV에서 놀이·규칙을 고르고 [' + G.start + ']을 눌러요'; }
-      } else if (st === 'play') { want = 'me'; msg = '📱 내 차례가 오면 내 화면에서! 작은 TV를 누르면 크게 봐요'; }
+      } else if (st === 'place') { want = 'me'; msg = '📝 배치고사! 내 화면에서 문제를 풀어요 — 끝나면 실력이 고르게 모둠이 정해져요'; }
+      else if (st === 'play') { want = 'me'; msg = '📱 내 차례가 오면 내 화면에서! 작은 TV를 누르면 크게 봐요'; }
       else if (st === 'show') { want = 'tv'; msg = '📺 TV에서 공개를 봐요 · 다음 판·점수판은 TV 단추로'; }
       else { want = 'tv'; msg = '🏆 끝! TV에서 [같은 모둠으로 다시]를 누르면 또 할 수 있어요'; }
       var key = st + (joined ? 1 : 0);

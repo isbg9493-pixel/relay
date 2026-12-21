@@ -60,3 +60,20 @@ export function botTick(api, code, room) {
     }).catch(() => { });
   });
 }
+
+/* 📝 배치고사: 봇도 2~4초마다 한 문제씩 (모둠마다 다른 정답률 대신 봇마다) */
+export function botPlace(api, code, room) {
+  if (!room || room.status !== 'place' || !room.pl) return;
+  const now = api.now(), N = arr(room.pl.qs).length;
+  if (now < room.pl.at || now > room.pl.end) return;
+  Object.entries(room.players || {}).forEach(([u, p], j) => {
+    if (!u.startsWith('bot')) return;
+    const pl = p.pl || { k: 0, s: 0 }; if (pl.k >= N) return;
+    const key = 'pl:' + u + ':' + pl.k;
+    if (!next[key]) { next[key] = now + 1800 + Math.random() * 2600; return; }
+    if (now < next[key] || next[key] === Infinity) return;
+    next[key] = Infinity;
+    const ok = Math.random() < ACC[j % ACC.length];
+    api.update(`rooms/${code}/players/${u}/pl`, { k: pl.k + 1, s: (pl.s || 0) + (ok ? 1 : 0) });
+  });
+}

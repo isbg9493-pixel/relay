@@ -5,7 +5,7 @@
 //  🔥 피버타임 = (cfg.fv 켰고 자가 채점이 아닐 때) 한 모둠이 연속 정답 5·10·15…개를 찍을 때마다 다른 모둠 모두 사다리 한 칸(10%) ↓,
 //               반 칸 = 만점(문제 수 × 정답 점수)의 5% 를 깎는다(rungPts) → TV 사다리·트랙이 곧 점수와 같다.
 //               새로 저장하는 값 없이 답 기록(a)에서 그때그때 계산한다.
-export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, stage: 'ladder', fv: true, fvN: 5 };
+export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, stage: 'ladder', fv: true, fvN: 5, plN: 9 };
 export const RUNG = 0.1;
 export const FEVER = 0.05;   // 🔥 피버 한 번 = 반 칸(만점의 5%) — 2026-12-19 한 칸은 너무 세서 반 칸으로
 // 피버 한 번에 깎이는 점수 = 만점의 5% (반올림, 적어도 1) — TV 에서는 사다리 반 칸

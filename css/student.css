@@ -265,3 +265,7 @@
 .q-back { display: block; width: fit-content; margin: 0 auto 8px; padding: 3px 12px; border-radius: 12px; background: #e6f2ff; border: 2px solid #4696e6; color: #1b3f66; font-size: 15px; font-weight: 700; }
 
 .q-back[hidden] { display: none; }
+
+/* 📝 배치고사 (2026-12-21) */
+.pl-head { --c: #e0b400; }
+.pl-prog { font-family: var(--display); font-size: 1.3rem; }

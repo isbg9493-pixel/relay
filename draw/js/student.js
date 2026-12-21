@@ -4,6 +4,7 @@
 import { howtoOnce, howtoBtn } from '../../js/howto.js';
 import { GAMES, hrefTo, findGame } from '../../js/series.js';
 import { connect, findCode } from '../../js/fb.js';
+import { teamMembers, leaderKey, myKey, orderList } from '../../js/order.js';
 import { $, h, clear, store, teamColor, sfx, confetti, toast, ask, unlockAudio, range } from '../../js/util.js';
 import { HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, judge, hintOf, totals, ranked, strokesOf, COLORS, ERASER } from './game.js';
 import { makeBoard } from './canvas.js';
@@ -108,7 +109,7 @@ function render() {
   let sig, make;
   if (r.status === 'lobby') {
     if (t < 0) { sig = 'join|' + c.mode + '|' + JSON.stringify([r.cls ? Object.keys(r.cls).length : 0, arr(r.teams).map(x => x.n), r.seats || {}, Object.values(r.players || {}).map(p => p.hs || '')]); make = joinView; }
-    else { const p = (r.players || {})[uid]; sig = 'wait|' + t + '|' + c.mode + '|' + JSON.stringify([arr(r.teams)[t], (r.seats || {})[t], c.mode === 'each' ? Object.values(r.players || {}).filter(x => x.t === t).map(x => x.n + (x.on === false ? 0 : 1)) : 0, p && p.n]); make = waitView; }
+    else { const p = (r.players || {})[uid]; sig = 'wait|' + t + '|' + c.mode + '|' + JSON.stringify([arr(r.teams)[t], (r.seats || {})[t], teamMembers(r, t, c.mode, c.repN), p && p.n]); make = waitView; }
   } else if (r.status === 'play') {
     const T = teamsOf(r.run)[t];
     if (!T) { sig = 'spect'; make = () => ({ el: msgEl('👀', '이번 판은 구경해요', '다음 판에 함께 그려요!') }); }
@@ -169,27 +170,31 @@ function waitView(r, t) {
   const c = cfgOf(r), api = ME.api, uid = api.uid;
   const el = h('div', { class: 'wait' }, teamHead(r, t), howtoBtn('draw', 's', 'link ht-btn ht-wait'));
   howtoOnce('draw');   // QR 로 바로 들어온 친구도 처음 한 번
+  // 🔢 순서 — 👑 대표(각자 아이패드) 또는 모둠 아이패드면 ▲▼ 로 바꿈 (js/order.js)
+  const list = teamMembers(r, t, c.mode, c.repN, '번');
+  const ld = c.mode === 'each' ? leaderKey(r, t, list) : null, me = c.mode === 'each' ? myKey(r, uid) : null;
+  const canEdit = list.length > 1 && (c.mode === 'rep' || (me != null && String(me) === String(ld)));
+  const onMove = ks => api.set(P('ord/' + t), ks).catch(() => toast('지금은 순서를 바꿀 수 없어요'));
   if (c.mode === 'rep') {
     const seat = (r.seats || {})[t] || {};
-    const mates = r.cls ? Object.values(r.cls).filter(m => m.t === t).sort((a, b) => a.o - b.o).map(m => m.n) : (arr(seat.names).length ? arr(seat.names) : range(c.repN).map(k => (k + 1) + '번'));
     el.append(msgEl('🙌', '우리 모둠 기기 준비 끝!', '차례마다 아이패드를 다음 친구에게 넘겨요. 앞 친구 그림은 내 차례에 처음 봐요!'),
-      h('div', { class: 'panel' }, h('h3', {}, '🖍️ 그리는 순서'), h('ol', { class: 'order' }, mates.map(m => h('li', {}, m))),
-        h('p', { class: 'hint' }, '판마다 첫 사람이 한 칸씩 바뀌어요. 마지막 사람이 맞혀요.'),
-        !r.cls ? h('button', { class: 'btn', onclick: () => editNames(arr(seat.names)) }, '✏️ 이름·순서 쓰기') : null,
+      h('div', { class: 'panel' }, orderList({ list, canEdit, onMove, title: '🖍️ 그리는 순서', note: '판마다 첫 사람이 한 칸씩 바뀌어요. 마지막 사람이 맞혀요. ▲▼ 로 순서를 바꿔요.' }),
+        !r.cls ? h('button', { class: 'btn', onclick: () => editNames(arr(seat.names)) }, '✏️ 이름 쓰기') : null,
         h('button', { class: 'link', onclick: () => api.remove(P('seats/' + t)) }, '다른 모둠 고르기')));
     function editNames(cur) {
-      const ta = h('textarea', { class: 'inp', rows: 6, placeholder: '한 줄에 한 명씩, 그리는 순서대로\n민지\n서준\n하윤' }); ta.value = cur.join('\n');
+      const ta = h('textarea', { class: 'inp', rows: 6, placeholder: '한 줄에 한 명씩, 순서대로\n민지\n서준\n하윤' }); ta.value = (cur.length ? cur : list.map(m => m.n)).join('\n');
       const ov = h('div', { class: 'overlay mid' }, h('div', { class: 'dlg' }, h('h3', {}, '🖍️ 이름 (순서대로)'), ta,
         h('div', { class: 'row c' }, h('button', { class: 'btn', onclick: () => ov.remove() }, '취소'), h('button', { class: 'btn pri', onclick: async () => {
           const names = ta.value.split(/\r?\n/).map(s => s.trim().slice(0, 8)).filter(Boolean).slice(0, 12);
-          await api.set(P('seats/' + t + '/names'), names.length ? names : null); ov.remove();
+          await api.set(P('seats/' + t + '/names'), names.length ? names : null); api.set(P('ord/' + t), null).catch(() => { }); ov.remove();
         } }, '저장'))));
       document.body.append(ov);
     }
   } else {
-    const mates = Object.values(r.players || {}).filter(p => p.t === t).sort((a, b) => (a.at || 0) - (b.at || 0)), me = (r.players || {})[uid];
-    el.append(msgEl('✅', `${me ? me.n : ''}, 준비 끝!`, '선생님이 시작하면 차례대로 그려요.'),
-      h('div', { class: 'panel' }, h('h3', {}, '👥 우리 모둠'), h('div', { class: 'mates' }, mates.map(m => h('span', { class: 'mate' + (m.on === false ? ' off' : '') }, m.n))),
+    const mine = (r.players || {})[uid];
+    el.append(msgEl('✅', `${mine ? mine.n : ''}, 준비 끝!`, '선생님이 시작하면 차례대로 그려요.'),
+      canEdit ? h('p', { class: 'ord-lead' }, '👑 우리 모둠 대표! 아래에서 순서를 정해요.') : null,
+      h('div', { class: 'panel' }, orderList({ list, ld, me, canEdit, onMove, title: '🖍️ 그리는 순서', note: canEdit ? '판마다 첫 사람이 한 칸씩 바뀌어요. 마지막 사람이 맞혀요.' : null }),
         h('button', { class: 'link', onclick: async () => { if (await ask('나가서 다시 고를까요?')) { api.onDisconnectCancel(P('players/' + uid + '/on')); await api.remove(P('players/' + uid)); } } }, r.cls ? '이름 다시 고르기' : '모둠 바꾸기')));
   }
   el.append(h('div', { class: 'panel rules-card' }, h('h3', {}, '📜 이어그리기 규칙'), h('ul', {},

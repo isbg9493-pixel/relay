@@ -116,3 +116,24 @@ p.hint.c { text-align: center; }
   .sy-run.chain > .sy-listh { grid-column: 2; grid-row: 2; align-self: end; }
   .sy-run.chain > .sy-words { grid-column: 2; grid-row: 3 / span 6; background: rgba(255, 255, 255, .85); border: 3px solid var(--ink); border-radius: 20px; padding: 12px; align-content: flex-start; min-height: 300px; }
 }
+
+/* 🧩 모든 모둠 한꺼번에 공개 (2026-12-21) — 모둠마다 한 줄: 이름 · 글자 카드 · ⭕/❌ */
+.sa-list { display: grid; gap: 12px; width: min(100%, 1500px); }
+.sa-list.many .sa-row { grid-template-columns: 1fr auto; grid-template-rows: auto auto; padding: 8px 12px; }
+.sa-list.many .sa-tn { grid-column: 1 / -1; font-size: clamp(1.1rem, 1.6vw, 1.6rem); }
+.sa-list.many .sa-v { font-size: clamp(1.6rem, 2.4vw, 2.4rem); }
+.sa-list.many { grid-template-columns: 1fr 1fr; }
+.sa-row { display: grid; grid-template-columns: minmax(80px, 10vw) 1fr auto; align-items: center; gap: 12px; background: #fff; border: 3px solid var(--ink); border-left: 14px solid var(--c); border-radius: 18px; padding: 10px 14px; box-shadow: 0 5px 0 rgba(38, 35, 58, .15); transition: background .3s; }
+.sa-row.ok { background: #effbf3; }
+.sa-row.no { background: #fff4f4; }
+.sa-tn { font-family: var(--display); font-size: clamp(1.3rem, 2vw, 2rem); line-height: 1.1; }
+.sa-cards { justify-content: flex-start; gap: clamp(6px, .8vw, 12px); }
+.sa-cards .sy-fc { width: clamp(58px, 5.6vw, 96px); }
+.sa-cards .sy-fc .f { border-radius: 12px; border-width: 3px; }
+.sa-cards .sy-fc .front { font-size: clamp(1.8rem, 3vw, 3rem); }
+.sa-cards .sy-fc .back { font-size: clamp(1.2rem, 1.8vw, 1.8rem); }
+.sa-cards .sy-flip small { font-size: clamp(.8rem, 1vw, 1rem); }
+.sa-list.many .sa-cards .sy-fc { width: clamp(52px, 5vw, 92px); }
+.sa-res { display: grid; justify-items: center; gap: 4px; min-width: 90px; }
+.sa-v { font-size: clamp(2rem, 3vw, 3rem); line-height: 1; }
+.sa-ans { display: grid; gap: 10px; justify-items: center; }
