@@ -146,3 +146,17 @@ body.host.dr { background: linear-gradient(#ffe7f2, #fff6e0 45%, #e9f5ff); }
 /* 👀 몰래 보기: 제시어는 한 번 더 눌러야 */
 .pk-w { font: inherit; font-weight: 800; border: 2px solid var(--ink); border-radius: 999px; background: #fff; padding: 4px 12px; cursor: pointer; min-height: 36px; }
 .pk-w.on { background: #fff3c4; }
+
+/* 🔍 답 모아 내기 (2026-12-21) — 학생: 내가 낸 답(맞았는지 표시 없음) / TV 공개: 낸 답 전부 → 제시어 공개 때 ⭕ */
+.dr-mine { display: grid; gap: 6px; justify-items: center; text-align: center; }
+.dr-mine small { color: #4d4a5e; font-weight: 700; font-size: .9rem; }
+.dr-mine > div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.dr-gc, .sh-gc { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 4px 12px 4px 4px; font-weight: 800; }
+.dr-gc i, .sh-gc i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: .8rem; }
+.sh-gl { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px 0; }
+.sh-gc { font-size: clamp(1.2rem, 2vw, 1.9rem); font-family: var(--display); font-weight: 400; padding-right: 16px; transition: background .3s, opacity .3s; }
+.sh-gc.ok { background: #d9f6e4; border-color: #1f9d55; }
+.sh-gc.ok::after { content: '⭕'; font-size: .8em; }
+.sh-gc.no { opacity: .55; text-decoration: line-through; }
+.dr-run.guess .text-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.dr-run.guess .text-row .inp { width: 100%; min-width: 0; }

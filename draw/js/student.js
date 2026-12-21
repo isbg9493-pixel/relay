@@ -6,7 +6,7 @@ import { GAMES, hrefTo, findGame } from '../../js/series.js';
 import { connect, findCode } from '../../js/fb.js';
 import { teamMembers, leaderKey, myKey, orderList } from '../../js/order.js';
 import { $, h, clear, store, teamColor, sfx, confetti, toast, ask, unlockAudio, range } from '../../js/util.js';
-import { HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, judge, hintOf, totals, ranked, strokesOf, COLORS, ERASER } from './game.js';
+import { HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, judge, hintOf, totals, ranked, strokesOf, COLORS, ERASER, addGuess, closeGuess } from './game.js';
 import { makeBoard } from './canvas.js';
 
 const app = $('#app');
@@ -200,7 +200,7 @@ function waitView(r, t) {
   el.append(h('div', { class: 'panel rules-card' }, h('h3', {}, '📜 이어그리기 규칙'), h('ul', {},
     h('li', {}, '모둠의 1번만 제시어를 보고 그려요. 나머지 친구는 몰라요 🤫'),
     h('li', {}, `한 사람이 ${c.sec}초 동안 그리고, 다음 친구가 앞 그림에 이어서 그려요.`),
-    h('li', {}, `마지막 친구는 그림만 보고 맞혀요 (기회 ${c.tries}번, 초성 힌트를 쓰면 −${c.hp}점).`),
+    h('li', {}, `마지막 친구는 그림만 보고 답을 ${c.tries}개까지 내요 — 하나라도 맞으면 정답, 결과는 TV에서 공개 (초성 힌트를 쓰면 −${c.hp}점).`),
     h('li', {}, '🚫 글자·숫자는 쓰면 안 돼요! 그림으로만!'),
     h('li', {}, `${c.rounds}판을 해요. 빨리 맞힐수록 점수가 더 많아요.`))));
   return { el };
@@ -280,10 +280,11 @@ function guessView(r, t) {
     const B = makeBoard();
     ME.off = api.on(SP(rn, t), v => B.set(strokesOf(v)));
     const inp = h('input', { class: 'inp big', placeholder: '정답을 써요', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done' });
-    const left = h('span', { class: 'dr-tries' }), hintBox = h('div', { class: 'dr-hint' }), passOv = h('div', { class: 'pass-ov' });
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(); } });
+    const left = h('span', { class: 'dr-tries' }), hintBox = h('div', { class: 'dr-hint' }), passOv = h('div', { class: 'pass-ov' }), mineBox = h('div', { class: 'dr-mine' });
+    const finBtn = h('button', { class: 'btn small', onclick: () => finishNow() }, '✋ 이걸로 끝');
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submit(false); } });
     el.append(teamHead(r, t, h('div', { class: 'prog' }, '🔍 맞히기')), h('div', { class: 'who' }, `🔍 ${me.n}, 친구들 그림을 보고 맞혀요!`), timeEl, B.el,
-      h('div', { class: 'text-row' }, inp, h('button', { class: 'btn pri', onclick: submit }, '정답!')), h('div', { class: 'row c' }, left, hintBox), passOv);
+      h('div', { class: 'text-row' }, inp, h('button', { class: 'btn pri', onclick: () => submit(false) }, '답 내기')), mineBox, h('div', { class: 'row c' }, left, hintBox, finBtn), passOv);
     function drawHint() {
       clear(hintBox);
       if (T.hint) hintBox.append(h('span', { class: 'dr-cho' }, '💡 ' + hintOf(T)));
@@ -291,28 +292,35 @@ function guessView(r, t) {
         if (!(await ask(`초성 힌트를 볼까요? (맞혀도 −${c.hp}점)`, '볼래요', '아니요'))) return;
         await api.tx(P('run/T/' + t), cur => { if (!cur || cur.done) return; cur.hint = true; return cur; }).catch(() => { });
       } }, `💡 초성 힌트 (−${c.hp}점)`));
-      left.textContent = `기회 ${Math.max(0, c.tries - (T.tr || 0))}번`;
+      const mine = arr(T.gs);
+      left.textContent = `남은 기회 ${Math.max(0, c.tries - mine.length)}번`;
+      clear(mineBox);
+      if (mine.length) mineBox.append(h('small', {}, '내가 낸 답 — 맞았는지는 TV에서 공개!'), h('div', {}, mine.map((v, j) => h('span', { class: 'dr-gc' }, h('i', {}, j + 1), v))));
+      else mineBox.append(h('small', {}, `생각나는 답을 ${c.tries}개까지 낼 수 있어요. 하나라도 맞으면 정답!`));
+      finBtn.hidden = !mine.length;
     }
+    // 🔍 답 모아 내기(2026-12-21): 맞았는지 바로 안 알려 줌 — 기회만큼 내고, 그중 하나라도 맞으면 정답(결과는 TV 공개 때)
     let busy = false;
-    async function submit() {
-      const v = inp.value.trim().slice(0, 40); if (!v || busy) return;
+    async function submit(finish) {
+      const v = inp.value.trim().slice(0, 40);
+      if (!finish && !v) return toast('답을 써요', 1200);
+      if (busy) return;
+      if (finish && !v && !arr(T.gs).length) return toast('답을 하나는 내요', 1400);
       busy = true;
-      const ok = judge(T, v), now = api.now();
-      let out = null;
+      const now = api.now(), ok = v ? judge(T, v) : false;
       const res = await api.tx(P('run/T/' + t), cur => {
-        out = null;
         if (!cur || cur.done || cur.turn !== k) return;
-        const tr = (cur.tr || 0) + 1; cur.tr = tr;
-        if (ok) { cur.g = { v, ok: true, at: now, hint: !!cur.hint }; cur.done = now; }
-        else { cur.gs = arr(cur.gs).concat([v]); if (tr >= c.tries) { cur.g = { v, ok: false, at: now }; cur.done = now; } }
-        out = { ok, last: tr >= c.tries };
+        if (v) addGuess(cur, v, ok, now, c, finish); else closeGuess(cur, now, false);
         return cur;
       }).catch(() => ({ committed: false }));
       busy = false;
-      if (!res.committed || !out) return;
-      if (out.ok) { sfx.fanfare(); confetti(); }
-      else if (!out.last) { sfx.no(); toast('땡! 다시 생각해 봐요 🤔'); inp.value = ''; inp.focus(); }
-      else sfx.no();
+      if (!res.committed) return;
+      sfx.climb(); inp.value = ''; inp.focus();
+    }
+    async function finishNow() {
+      const n0 = arr(T.gs).length + (inp.value.trim() ? 1 : 0);
+      if (!(await ask(`답 ${n0}개로 끝낼까요? 맞았는지는 TV에서 공개해요!`, '끝낼래요', '더 낼래요'))) return;
+      submit(true);
     }
     view.update = rr => { T = teamsOf(rr.run)[t] || T; drawHint(); };
     view.tick = () => {
@@ -360,9 +368,8 @@ function doneView(r, t) {
   const uid = ME.api.uid, c = cfgOf(r), T = teamsOf(r.run)[t], mem = arr(T.mem), L = mem.length;
   const guesser = c.mode === 'rep' || (mem[L - 1] && mem[L - 1].u === uid), g = T.g || {};
   const el = h('div', { class: 'fin' }, teamHead(r, t),
-    guesser && g.ok ? msgEl('🎉', '정답!', `“${g.v}” 맞혔어요! 다른 모둠이 끝나면 TV에서 그림을 공개해요.`)
-      : guesser && g.to && !g.v ? msgEl('⏰', '시간이 끝났어요', '정답은 TV에서 공개해요!')
-        : guesser ? msgEl('😅', '아쉬워요!', '정답은 TV에서 공개해요. 어떤 그림이었을까?')
+    guesser && g.to && !arr(T.gs).length ? msgEl('⏰', '시간이 끝났어요', '정답은 TV에서 공개해요!')
+        : guesser ? msgEl('🥁', '답을 냈어요!', `내 답: ${arr(T.gs).join(' · ')} — 맞았는지는 TV에서 공개해요!`)
           : msgEl('🏁', '우리 모둠 끝!', '다른 모둠이 끝나면 TV에서 그림을 공개해요 🥁'));
   return { el, after: () => sfx.done() };
 }

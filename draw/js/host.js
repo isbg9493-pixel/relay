@@ -9,7 +9,7 @@ import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toas
 import * as MKL from '../../js/mkl.js';
 import { teamMembers, leaderKey, hostMems, keepOrd } from '../../js/order.js';
 import { TOPICS, TOPIC_KEYS, poolOf } from './words.js';
-import { DEFAULT_CFG, HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, okOf, roundScores, totals, ranked, strokesOf } from './game.js';
+import { DEFAULT_CFG, HD, arr, cfgOf, teamsOf, isGuessTurn, turnSec, okOf, roundScores, totals, ranked, strokesOf, closeGuess, guessesOf, judge } from './game.js';
 import { makeBoard, replay } from './canvas.js';
 import * as DEMO from './demo.js';
 
@@ -156,7 +156,7 @@ function lobbyScreen() {
       stepper('몇 판', c.rounds, 1, 10, v => set('rounds', v)),
       stepper('그리는 시간(초, 한 명 — 시간을 다 채워야 넘어가요)', c.sec, 10, 120, v => set('sec', v), 5),
       stepper('맞히는 시간(초)', c.gsec, 15, 120, v => set('gsec', v), 5),
-      stepper('맞히기 기회', c.tries, 1, 5, v => set('tries', v)),
+      stepper('맞히는 친구 답 개수(하나라도 맞으면 정답)', c.tries, 1, 5, v => set('tries', v)),
       h('div', { class: 'score-rule' },
         stepper('맞히면', c.pt, 1, 50, v => set('pt', v)),
         stepper('가장 빨리 맞히면 +', c.sb, 0, 30, v => set('sb', v)),
@@ -256,7 +256,7 @@ function playScreen() {
       if (t.done && !Lt.done) { Lt.done = 1; sfx.done(); }
       const cur = mem[Math.min(t.turn, L - 1)] || {};
       const state = t.done ? '🏁 맞히기 끝! 공개를 기다려요' : wait ? (t.turn ? '🔔 다음 친구에게 넘겨요!' : '곧 시작') :
-        guess ? `🔍 ${cur.n} 맞히는 중${t.hint ? ' · 💡힌트' : ''} · 기회 ${Math.max(0, c.tries - (t.tr || 0))}/${c.tries}` : `✏️ ${cur.n} 그리는 중 (${t.turn + 1}/${L - 1})`;
+        guess ? `🔍 ${cur.n} 맞히는 중${t.hint ? ' · 💡힌트' : ''} · 답 ${t.tr || 0}/${c.tries}개 냄` : `✏️ ${cur.n} 그리는 중 (${t.turn + 1}/${L - 1})`;
       grid.append(h('div', { class: 'dr-card' + (t.done ? ' fin' : '') + (wait && !t.done ? ' pass' : ''), style: { '--c': teamColor(i, n) } },
         h('div', { class: 'dc-top' }, h('b', {}, (arr(r.teams)[i] || {}).n || (i + 1) + '모둠'), h('span', { class: 'dc-tp' }, `${t.turn < L - 1 ? t.turn + 1 : L - 1} / ${L - 1}번째 그림`)),   // 주제는 TV 에 안 씀(맞히는 친구 힌트가 되니까)
         h('div', { class: 'dc-chain' }, mem.map((m, k) => h('span', { class: 'dc-p' + (k < t.turn || t.done ? ' done' : k === t.turn ? ' cur' : '') + (k === L - 1 ? ' last' : '') },
@@ -272,7 +272,7 @@ function playScreen() {
       if (!cur) return cur;
       if (cur.done || cur.ta !== seen.ta || cur.turn !== seen.turn) return;
       if (!force && now < cur.ta + turnSec(cur, c) * 1000) return;
-      if (isGuessTurn(cur)) { cur.g = Object.assign({}, cur.g || {}, { v: (cur.g && cur.g.v) || '', ok: false, to: 1, at: now }); cur.done = now; }
+      if (isGuessTurn(cur)) closeGuess(cur, now, true);   // 시간 끝 — 그때까지 낸 답 중 맞은 것이 있으면 정답
       else { cur.turn += 1; cur.ta = now + HD; }
       return cur;
     }).catch(() => { });
@@ -289,7 +289,7 @@ function playScreen() {
   }
   async function finish(forced) {
     const r = H.room; if (!r || r.status !== 'play') return;
-    const now = api.now(), T = teamsOf(r.run).map(t => (t.done ? t : Object.assign({}, t, { g: Object.assign({}, t.g || {}, { ok: false, to: 1, at: now }), done: now })));
+    const now = api.now(), T = teamsOf(r.run).map(t => (t.done ? t : closeGuess(JSON.parse(JSON.stringify(t)), now, true)));
     await api.update(RP(), { status: 'show', ['hist/r' + r.rn]: { T, at: now, forced: !!forced } });
   }
   // 👀 몰래 보기: 선생님 기기에서만 — 모둠마다 지금 그림(바로 보임) + 제시어(🤫 한 번 더 눌러야 보임, 2026-12-21). 닫으면 그림 듣기를 끈다
@@ -344,10 +344,11 @@ function showScreen() {
     });
     function answer() {
       clear(right);
-      const g = t.g || {}, wrong = arr(t.gs);
-      right.append(h('div', { class: 'sh-guess' }, h('small', {}, `🔍 ${mem[L - 1].n}의 답`),
-        h('div', { class: 'sh-gv' }, g.to && !g.v ? '⏰ 시간 초과' : (g.v || '…')),
-        wrong.length ? h('div', { class: 'sh-wrong' }, '처음엔: ', wrong.map(v => h('s', {}, v))) : null,
+      // 🔍 낸 답을 모두 보여 주고(맞았는지는 아직), 🥁 제시어 공개 때 맞은 답에 ⭕ (2026-12-21)
+      const g = t.g || {}, gl = guessesOf(t);
+      const chips = gl.map((v, j) => h('span', { class: 'sh-gc' }, h('i', {}, j + 1), v));
+      right.append(h('div', { class: 'sh-guess' }, h('small', {}, `🔍 ${mem[L - 1].n}의 답 ${gl.length}개`),
+        gl.length ? h('div', { class: 'sh-gl' }, chips) : h('div', { class: 'sh-gv' }, g.to ? '⏰ 시간 초과' : '…'),
         t.hint ? h('div', { class: 'sh-hint' }, '💡 초성 힌트 썼어요') : null));
       const btn = h('button', { class: 'btn gold big', onclick: () => reveal() }, '🥁 제시어 공개!');
       right.append(btn);
@@ -355,6 +356,7 @@ function showScreen() {
       function reveal(quiet) {
         btn.remove(); revealed[i] = 1; drawTabs();
         const cur = arr((H.room.hist || {})['r' + rn]?.T)[i] || t, ok = okOf(cur);
+        gl.forEach((v, j) => chips[j].classList.add(judge(t, v) ? 'ok' : 'no'));
         const verdict = h('div', { class: 'sh-verdict ' + (ok ? 'ok' : 'no') }, ok ? '⭕ 정답!' : '❌ 아쉬워요');
         right.append(h('div', { class: 'sh-word' }, h('small', {}, `제시어 (${t.tp || ''})`), h('div', {}, t.w)), verdict,
           h('div', { class: 'row c' },

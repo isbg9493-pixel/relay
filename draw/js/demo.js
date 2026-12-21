@@ -1,5 +1,5 @@
 // 🤖 체험 모드 (draw/host.html?demo=1) — 가상 학생이 모둠에 들어와 차례에 낙서하듯 그리고, 마지막 친구가 맞힌다
-import { arr, cfgOf, teamsOf, isGuessTurn, HD } from './game.js';
+import { arr, cfgOf, teamsOf, isGuessTurn, addGuess } from './game.js';
 
 const NAMES = ['가온', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '하늘', '보라', '소라', '이슬', '한별', '누리', '들찬', '해솔', '시우', '도담', '예솔'];
 const ACC = [0.75, 0.5, 0.65, 0.4, 0.7, 0.55];
@@ -53,10 +53,7 @@ export function botTick(api, code, room) {
     api.tx(`draw/${code}/run/T/${i}`, cur => {
       if (!cur || cur.done || cur.turn !== T.turn) return;
       if (!cur.hint && Math.random() < 0.25) cur.hint = true;
-      const tr = (cur.tr || 0) + 1; cur.tr = tr;
-      if (good) { cur.g = { v, ok: true, at: api.now(), hint: !!cur.hint }; cur.done = api.now(); }
-      else { cur.gs = arr(cur.gs).concat([v]); if (tr >= c.tries) { cur.g = { v, ok: false, at: api.now() }; cur.done = api.now(); } }
-      return cur;
+      return addGuess(cur, v, good, api.now(), c, good && Math.random() < 0.5);   // 맞혔다 싶으면 반쯤은 바로 끝
     });
   });
 }

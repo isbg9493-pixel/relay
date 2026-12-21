@@ -34,6 +34,25 @@ export function judge(T, v) {
 }
 export const hintOf = T => chosung(T.w || '');
 
+/* 🔍 답 모아 내기 (2026-12-21, 광호 선생님: "결과를 바로 보여 주기 싫어")
+   맞히는 친구는 기회(tries)만큼 답을 내고, 맞았는지는 안 알려 준다. 낸 답은 모두 gs 에, 처음 맞은 답은 hit {v, at}(빠른 순서 가점은 이 시각).
+   기회를 다 쓰거나 [이걸로 끝]·시간이 끝나면 closeGuess → g = 맞은 답이 하나라도 있으면 정답. 결과는 TV 공개 때 처음. */
+export function addGuess(cur, v, ok, now, c, finish) {
+  cur.gs = arr(cur.gs).concat([v]); cur.tr = cur.gs.length;
+  if (ok && !cur.hit) cur.hit = { v, at: now };
+  if (cur.tr >= c.tries || finish) closeGuess(cur, now, false);
+  return cur;
+}
+export function closeGuess(cur, now, timeout) {
+  const last = arr(cur.gs).slice(-1)[0] || '';
+  if (cur.hit) cur.g = { v: cur.hit.v, ok: true, at: cur.hit.at, hint: !!cur.hint };
+  else { cur.g = { v: last, ok: false, at: now }; if (timeout && !last) cur.g.to = 1; }
+  cur.done = now;
+  return cur;
+}
+/* 공개 화면용: 이 모둠이 낸 답 전부(예전 기록은 g.v 가 gs 에 없을 수 있음) */
+export const guessesOf = T => { const a = arr(T && T.gs).slice(); if (T && T.g && T.g.v && !a.includes(T.g.v)) a.push(T.g.v); return a; };
+
 // 이 판의 결과: 진행자가 고친 판정(okT)이 있으면 그것을 따른다
 export const okOf = T => (T && T.okT != null ? !!T.okT : !!(T && T.g && T.g.ok));
 export function speedBonus(rank, sb) { return !rank ? 0 : Math.round(sb * (rank === 1 ? 1 : rank === 2 ? 2 / 3 : rank === 3 ? 1 / 3 : 0)); }
