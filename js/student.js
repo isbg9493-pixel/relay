@@ -4,10 +4,10 @@
 import { GAMES, gameCard, hrefTo, findGame } from './series.js';
 import { connect, findCode } from './fb.js';
 import { $, h, clear, esc, store, teamColor, sfx, confetti, toast, ask, mmss, unlockAudio, range } from './util.js';
-import { check, isNumeric } from './check.js';
+import { check, isNumeric, chosung } from './check.js';
 import { howtoOnce, howtoBtn } from './howto.js';
 import { teamMembers, leaderKey, myKey, orderList } from './order.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, feverLive, streakOf, stepWord, passMove } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, feverAll, feverOn, feverLive, streakOf, stepWord, passMove, runSec, runnerOf, helpLeft, sosLeft, halfOpts, helpText } from './score.js';
 
 const app = $('#app');
 const ME = { api: null, code: '', room: null, sig: '', tick: null, view: null, frac: null };
@@ -153,7 +153,7 @@ function render() {
     else { sig = 'place|' + r.pl.at; make = placeView; }
   } else if (r.status === 'lobby') {
     if (t < 0) { sig = 'join|' + c.mode + '|' + JSON.stringify([r.cls ? Object.keys(r.cls).length : 0, arr(r.teams).map(x => x.n), r.seats || {}, Object.values(r.players || {}).map(p => p.hs || '')]); make = joinView; }
-    else { const p = (r.players || {})[uid]; sig = 'wait|' + t + '|' + c.mode + '|' + JSON.stringify([arr(r.teams)[t], (r.seats || {})[t], teamMembers(r, t, c.mode, c.repN), p && p.n, c.sec]); make = waitView; }
+    else { const p = (r.players || {})[uid]; sig = 'wait|' + t + '|' + c.mode + '|' + JSON.stringify([arr(r.teams)[t], (r.seats || {})[t], teamMembers(r, t, c.mode, c.repN), p && p.n, p && p.ez, c.sec, c.hl, c.sos, c.ezS]); make = waitView; }
   } else if (r.status === 'play') {
     const T = teamsOf(r.run)[t];
     if (!T) { sig = 'spect'; make = () => ({ el: msgEl('👀', '이번 판은 구경해요', '다음 판에 함께 달려요!') }); }
@@ -256,6 +256,7 @@ function waitView(r, t) {
     }
   } else {
     const mine = (r.players || {})[uid];
+    if (mine && mine.ez) el.append(h('div', { class: 'ez-note' }, `🌱 나는 도움 모드! 보기로 풀고, 내 차례 시간이 ${c.ezS}초 더 길어요.`));
     el.append(msgEl('✅', `${mine ? mine.n : ''}, 준비 끝!`, canEdit ? '👑 우리 모둠 대표! 아래에서 달리는 순서를 정해요.' : '선생님이 시작하면 내 차례에 문제를 풀어요.'),
       h('div', { class: 'panel' }, orderList({ list, ld, me, canEdit, onMove }),
         h('button', { class: 'link', onclick: async () => { if (await ask('나가서 다시 고를까요?')) { ME.api.onDisconnectCancel(P('players/' + uid + '/on')); await api.remove(P('players/' + uid)); } } }, r.cls ? '이름 다시 고르기' : '모둠 바꾸기')));
@@ -269,6 +270,8 @@ function rulesCard(r) {
     h('li', {}, `한 사람이 ${c.sec}초 동안 문제를 풀고 다음 친구에게 바통을 넘겨요.`),
     h('li', {}, c.mode === 'rep' ? '시간이 다 되면 "바통 터치!" — 아이패드를 다음 친구에게 넘겨요.' : '내 차례가 아니면 화면이 잠겨요. 친구를 응원해요!'),
     h('li', {}, `모든 문제를 다 풀면 끝! 먼저 끝낸 모둠은 시간 가점 (1등 +${c.tb}).`),
+    c.hl > 0 ? h('li', {}, `💡 막히면 도움 찬스(모둠에 ${c.hl}번) — 보기 2개만 남기거나 첫 글자를 보여 줘요. 맞히면 그 문제는 점수 반.`) : null,
+    c.mode === 'each' && c.sos > 0 ? h('li', {}, `🆘 친구 찬스(모둠에 ${c.sos}번) — 모둠 친구 아이패드로 문제를 보내 답을 추천받아요.`) : null,
     c.sg ? h('li', {}, `🧐 다 풀면 우리 모둠이 스스로 O·X 채점! 실제와 맞으면 +${c.sOk}, 다르면 −${c.sBad}.`) : h('li', {}, c.stage === 'track' ? '맞힐수록 우리 캐릭터가 도착선을 향해 달려요! 🏃' : '맞힐수록(점수가 오를수록) 우리 캐릭터가 사다리를 올라가요! 🪜')));
 }
 
@@ -286,35 +289,102 @@ function runView(r, t) {
   const pass = h('div', { class: 'pass-ov' });   // 바통 터치 가림막
   const backEl = h('div', { class: 'q-back', hidden: true });   // ⏭ 패스했다 돌아온 문제 표시
   const flash = h('div', { class: 'flash' });
-  const el = h('div', { class: 'run', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), who, timeEl, h('div', { class: 'qwrap' }, backEl, qBox, picBox, hint), ansBox, pass, flash);
-  let pos = -1, curQi = -1, busy = false, kind = '', textInp = null, keyVal = '', keyShow = null, lastTick = -1;
+  const aidBox = h('div', { class: 'aids' }), sosBox = h('div', { class: 'sos-box', hidden: true });   // 🙋 💡 도움 찬스 · 🆘 친구 찬스
+  const el = h('div', { class: 'run', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), who, timeEl, h('div', { class: 'qwrap' }, backEl, qBox, picBox, hint, sosBox), ansBox, aidBox, pass, flash);
+  let pos = -1, curQi = -1, busy = false, kind = '', textInp = null, keyVal = '', keyShow = null, lastTick = -1, helped = false, curQ = null;
 
   function show() {
     room = ME.room; T = teamsOf(room.run)[t]; c = cfgOf(room);
     if (!T) return;
     const N = arr(room.qs).length, mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
-    who.textContent = c.mode === 'rep' ? `🏃 지금 주자: ${runner.n || ''}` : '🏃 내 차례! 최대한 많이 풀어요';
+    who.textContent = (c.mode === 'rep' ? `🏃 지금 주자: ${runner.n || ''}` : '🏃 내 차례! 최대한 많이 풀어요') + (runner.ez && c.ezS ? ` · 🌱 +${c.ezS}초` : '');
     const sk = feverLive(c) ? streakOf(T, c.fvN).streak : 0;
     prog.textContent = `${T.pos}/${N}` + (sk >= 2 ? ` 🔥${sk}` : '');
     const qi = arr(T.ord)[T.pos];
-    if (T.pos === pos && qi === curQi) return;   // ⏭ 패스하면 pos 는 그대로고 문제(ord[pos])만 바뀐다
-    pos = T.pos; curQi = qi; busy = false;
+    const hNow = !!((T.hu || {})['q' + qi]);
+    if (T.pos === pos && qi === curQi) {   // ⏭ 패스하면 pos 는 그대로고 문제(ord[pos])만 바뀐다
+      if (hNow !== helped && curQ) { helped = hNow; applyHelp(curQ); }   // 💡 방금 도움을 썼으면 그 자리에서 바꿈(키보드 그대로)
+      drawAids(); return;
+    }
+    pos = T.pos; curQi = qi; busy = false; helped = hNow;
     const q = arr(room.qs)[qi]; if (!q) return;
+    curQ = q;
     const back = (T.pc || {})['q' + qi] || 0;
     backEl.textContent = back ? `🔁 ${back}번 넘어갔다 돌아온 문제` : ''; backEl.hidden = !back;
     qBox.innerHTML = q.t; pretty(qBox);
     picBox.innerHTML = c.pic && q.v ? q.v : ''; picBox.hidden = !(c.pic && q.v);
-    const useChoice = c.ans === 'choice' && q.o && q.o.length;
+    // 🌱 도움 모드 주자면 직접 쓰기 경기여도 보기가 있는 문제는 보기로
+    const useChoice = (c.ans === 'choice' || runner.ez) && q.o && q.o.length;
     const k = useChoice ? 'choice' : isNumeric(q.a) ? 'num' : 'text';
-    hint.textContent = !useChoice && k === 'text' && c.hint && q.h ? '힌트: ' + q.h : '';
     if (k === 'choice' || k !== kind) { kind = k; clear(ansBox); buildAns(q); }
     else if (k === 'text') { textInp.value = ''; textInp.focus(); }
     else { keyVal = ''; keyShow(); }
+    applyHelp(q); drawAids();
+  }
+  /* 💡 도움이 켜진 문제: 보기는 50:50, 직접 쓰기는 첫 글자+초성 / 🌱 도움 모드면 글 답에 초성은 늘 */
+  function applyHelp(q) {
+    const runner = runnerOf(T);
+    if (kind === 'choice') { if (helped && q.o.length > 2) { clear(ansBox); buildAns(q); } }
+    const base = kind === 'text' && (c.hint || runner.ez) && q.h ? '힌트: ' + q.h : '';
+    hint.textContent = helped && kind !== 'choice' ? '💡 ' + helpText(q, chosung) : base;
+    hint.classList.toggle('help', helped && kind !== 'choice');
+  }
+  function drawAids() {
+    if (!T || !curQ) return;
+    const qi = curQi, hl = helpLeft(c, T), sl = sosLeft(c, T), s = T.sos;
+    const sosHere = s && s.turn === T.turn && s.qi === qi;
+    clear(aidBox);
+    if (c.hl > 0) aidBox.append(h('button', { class: 'btn aid', disabled: helped || hl <= 0 || (kind === 'choice' && curQ.o.length <= 2), onclick: useHelp },
+      helped ? '💡 도움 쓰는 중' : `💡 도움 찬스 (${hl})`, h('small', {}, kind === 'choice' ? '보기 2개만 남기기 · 맞히면 점수 반' : '첫 글자 보기 · 맞히면 점수 반')));
+    if (c.mode === 'each' && c.sos > 0) aidBox.append(h('button', { class: 'btn aid', disabled: sl <= 0 || !!sosHere, onclick: askSos },
+      `🆘 친구 찬스 (${sl})`, h('small', {}, '모둠 친구에게 물어보기')));
+    aidBox.hidden = !aidBox.children.length;
+    // 🆘 친구 대답
+    clear(sosBox); sosBox.hidden = !sosHere;
+    if (sosHere) {
+      if (s.v == null) sosBox.append(h('span', { class: 'sos-wait' }, `🆘 ${s.n}에게 물어보는 중… ⏳`));
+      else if (s.v === '?') sosBox.append(h('span', {}, `🤷 ${s.n}도 잘 모르겠대요`));
+      else {
+        sosBox.append(h('span', {}, `💬 ${s.n} 추천: `, h('b', {}, s.v)));
+        if (kind === 'text' && textInp) sosBox.append(h('button', { class: 'btn small', onclick: () => { textInp.value = s.v; textInp.focus(); } }, '넣기'));
+        if (kind === 'num') sosBox.append(h('button', { class: 'btn small', onclick: () => { keyVal = String(s.v).slice(0, 12); keyShow(); } }, '넣기'));
+        ansBox.querySelectorAll('.choice').forEach(b => b.classList.toggle('rec', b.textContent.trim() === String(s.v).trim()));
+      }
+    }
+  }
+  const myTurnOk = cur => { if (c.mode !== 'each') return true; const m = arr(cur.mem)[cur.turn]; return !!(m && m.u === uid); };
+  async function useHelp() {
+    if (busy) return;
+    const myPos = pos, qi = curQi;
+    const res = await api.tx(P('run/T/' + t), cur => {
+      if (!cur || cur.done || cur.pos !== myPos || arr(cur.ord)[myPos] !== qi || !myTurnOk(cur)) return;
+      if (helpLeft(c, cur) <= 0) return;
+      cur.hu = cur.hu || {}; cur.hu['q' + qi] = 1; return cur;
+    }).catch(() => ({ committed: false }));
+    if (res.committed) sfx.climb(); else toast('도움 찬스를 더 쓸 수 없어요', 1500);
+  }
+  function askSos() {
+    const room = ME.room, ps = room.players || {}, mates = arr(T.mem).filter(m => m.u && m.u !== uid);
+    if (!mates.length) return toast('물어볼 친구가 없어요', 1500);
+    const ov = h('div', { class: 'overlay mid' }, h('div', { class: 'dlg' }, h('h3', {}, '🆘 누구에게 물어볼까요?'),
+      h('p', { class: 'hint' }, '친구 아이패드에 이 문제가 떠요. 친구가 답을 추천해 주면, 최종 답은 내가 내요.'),
+      h('div', { class: 'sos-mates' }, mates.map(m => { const off = !ps[m.u] || ps[m.u].on === false; return h('button', { class: 'btn', disabled: off, onclick: () => { ov.remove(); sendSos(m); } }, (off ? '💤 ' : '🙋 ') + m.n); })),
+      h('div', { class: 'row c' }, h('button', { class: 'btn ghost', onclick: () => ov.remove() }, '취소'))));
+    document.body.append(ov);
+  }
+  async function sendSos(m) {
+    const myPos = pos, qi = curQi, me = (ME.room.players || {})[uid] || {};
+    const res = await api.tx(P('run/T/' + t), cur => {
+      if (!cur || cur.done || cur.pos !== myPos || arr(cur.ord)[myPos] !== qi || !myTurnOk(cur) || sosLeft(c, cur) <= 0) return;
+      cur.sos = { to: m.u, n: m.n, fm: me.n || '친구', qi, turn: cur.turn, at: api.now() }; cur.sn = (cur.sn || 0) + 1; return cur;
+    }).catch(() => ({ committed: false }));
+    if (res.committed) sfx.climb(); else toast('친구 찬스를 더 쓸 수 없어요', 1500);
   }
   function buildAns(q) {
     if (kind === 'choice') {
       clear(ansBox);
-      ansBox.append(h('div', { class: 'choices' + (q.o.length === 2 ? ' two' : '') }, q.o.map(o => { const b = h('button', { class: 'choice', onclick: () => submit(o) }); b.innerHTML = esc(o); pretty(b); return b; })),
+      const opts = helped ? halfOpts(q, curQi) : q.o;
+      ansBox.append(h('div', { class: 'choices' + (opts.length === 2 ? ' two' : '') }, opts.map(o => { const b = h('button', { class: 'choice', onclick: () => submit(o) }); b.innerHTML = esc(o); pretty(b); return b; })),
         h('button', { class: 'btn ghost pass-btn', onclick: () => passQ() }, '패스 ⏭ 뒤로 보내기'));
     } else if (kind === 'text') {
       textInp = h('input', { class: 'inp big', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: '정답을 써요', enterkeyhint: 'done' });
@@ -339,7 +409,7 @@ function runView(r, t) {
     v = String(v == null ? '' : v).trim();
     if (v === '') { toast('답을 쓰거나, 모르면 [패스 ⏭]를 눌러요', 1600); return; }
     busy = true;
-    const myPos = pos, q = arr(ME.room.qs)[arr(T.ord)[myPos]], ok = check(q, v), N = arr(ME.room.qs).length, sec = c.sec;
+    const myPos = pos, q = arr(ME.room.qs)[arr(T.ord)[myPos]], ok = check(q, v), N = arr(ME.room.qs).length, sec = runSec(c, T);
     let after = null;
     const res = await api.tx(P('run/T/' + t), cur => {
       after = null;
@@ -348,6 +418,7 @@ function runView(r, t) {
       if (c.mode === 'each') { const m = arr(cur.mem)[cur.turn]; if (!m || m.u !== uid) return; }
       const tn = api.now(); if (tn < cur.ta || tn > cur.ta + sec * 1000 + 1500) return;
       cur.a = cur.a || {}; cur.a[myPos] = { v: v.slice(0, 40), ok, m: cur.turn, t: tn };
+      if ((cur.hu || {})['q' + arr(cur.ord)[myPos]]) cur.a[myPos].h = 1;   // 💡 도움 쓴 문제 — 맞히면 점수 반
       cur.pos = myPos + 1; if (cur.pos >= N) cur.done = tn;
       after = cur;
       return cur;
@@ -367,7 +438,7 @@ function runView(r, t) {
     const N = arr(ME.room.qs).length;
     if (N - pos <= 1) { toast('마지막 남은 문제예요. 풀어 봐요!', 1800); return; }
     busy = true;
-    const myPos = pos, sec = c.sec;
+    const myPos = pos, sec = runSec(c, T);
     const res = await api.tx(P('run/T/' + t), cur => {
       if (!cur) return cur;
       if (c.mode === 'each') { const m = arr(cur.mem)[cur.turn]; if (!m || m.u !== uid) return; }
@@ -381,7 +452,7 @@ function runView(r, t) {
   }
   function tick() {
     const room = ME.room; if (!room || !T) return;
-    const now = api.now(), sec = cfgOf(room).sec, left = (T.ta + sec * 1000 - now) / 1000;
+    const now = api.now(), sec = runSec(cfgOf(room), T), left = (T.ta + sec * 1000 - now) / 1000;
     const mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
     if (now < T.ta) {
       const toGo = Math.ceil((T.ta - now) / 1000), start = room.run.at === T.ta;
@@ -472,10 +543,31 @@ function lockView(r, t) {
   // 기다리는 화면: 가운데 카드 하나 — 지금 누구 차례 · 남은 시간 · 내 차례까지 · 달리는 순서 줄 · 우리 모둠 진행 막대
   const big = h('div', { class: 'lock-who' }), sub = h('div', { class: 'lock-sub' }), timer = h('div', { class: 'lock-time' }), prog = h('div', { class: 'prog' });
   const chain = h('div', { class: 'w-chain' }), bar = h('div', { class: 'w-prog' }, h('i'), h('span'));
-  const el = h('div', { class: 'lock', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog),
+  const helpBox = h('div', { class: 'sos-help', hidden: true });   // 🆘 친구가 나에게 도움을 청했을 때
+  const el = h('div', { class: 'lock', style: { '--c': teamColor(t, n) } }, teamHead(r, t, prog), helpBox,
     h('div', { class: 'wait-card' }, h('div', { class: 'lock-ic' }, '🔒'), big, timer, sub, chain, bar));
+  let sosAt = null;
+  function drawSos(room, T) {
+    const s = T.sos, live = s && s.to === uid && s.turn === T.turn && arr(T.ord)[T.pos] === s.qi && !T.done;
+    if (!live) { helpBox.hidden = true; clear(helpBox); sosAt = null; return; }
+    if (sosAt === s.at + '|' + (s.v != null)) return;   // 같은 부탁이면 그대로(쓰는 중인 답 지키기)
+    sosAt = s.at + '|' + (s.v != null); helpBox.hidden = false; clear(helpBox);
+    if (s.v != null) { helpBox.append(h('div', { class: 'sos-sent' }, `✔ ${s.fm}에게 보냈어요: `, h('b', {}, s.v === '?' ? '잘 모르겠어' : s.v))); return; }
+    const c = cfgOf(room), q = arr(room.qs)[s.qi]; if (!q) return;
+    const send = v => { v = String(v || '').trim(); if (!v) return toast('답을 써요', 1200); api.set(P('run/T/' + t + '/sos/v'), v.slice(0, 40)).then(() => sfx.ok()).catch(() => toast('이미 끝났어요', 1200)); };
+    const qEl = h('div', { class: 'qbox wq sos-q' }); qEl.innerHTML = q.t; pretty(qEl);
+    let ans;
+    if (q.o && q.o.length) ans = h('div', { class: 'choices' + (q.o.length === 2 ? ' two' : '') }, q.o.map(o => { const b = h('button', { class: 'choice', onclick: () => send(o) }); b.innerHTML = esc(o); pretty(b); return b; }));
+    else { const inp = h('input', { class: 'inp big', autocomplete: 'off', placeholder: '추천할 답', enterkeyhint: 'send', inputmode: isNumeric(q.a) ? 'decimal' : 'text' }); inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(inp.value); } }); ans = h('div', { class: 'text-row' }, inp, h('button', { class: 'btn pri', onclick: () => send(inp.value) }, '보내기')); setTimeout(() => inp.focus(), 60); }
+    helpBox.append(...[h('div', { class: 'sos-title' }, `🆘 ${s.fm}가 도움을 청했어요!`), h('div', { class: 'hint' }, '답을 골라 보내면 친구 화면에 추천으로 떠요. 말하지 말고 눌러서!'),
+      qEl, c.pic && q.v ? (() => { const p = h('div', { class: 'pic' }); p.innerHTML = q.v; return p; })() : null, ans,
+      h('button', { class: 'btn ghost', onclick: () => send('?') }, '🤷 잘 모르겠어')].filter(Boolean));
+    try { navigator.vibrate && navigator.vibrate([100, 60, 100]); } catch (e) { }
+    sfx.whistle && sfx.whistle();
+  }
   function show() {
     const room = ME.room, T = teamsOf(room.run)[t]; if (!T) return;
+    drawSos(room, T);
     const c = cfgOf(room), mem = arr(T.mem), M = Math.max(1, mem.length), my = mem.findIndex(m => m.u === uid), runner = mem[T.turn % M] || {};
     const N = arr(room.qs).length, s = stats(T, N);
     prog.textContent = `${T.pos}/${N}`;
@@ -491,7 +583,7 @@ function lockView(r, t) {
   }
   function tick() {
     const room = ME.room, T = teamsOf(room.run)[t]; if (!T) return;
-    const sec = cfgOf(room).sec, now = api.now(), left = Math.max(0, Math.ceil((T.ta + sec * 1000 - now) / 1000));
+    const sec = runSec(cfgOf(room), T), now = api.now(), left = Math.max(0, Math.ceil((T.ta + sec * 1000 - now) / 1000));
     timer.textContent = now < T.ta ? '🔔 바통 터치!' : `⏱ ${left}초`;
   }
   return { el, tick, after: () => { show(); tick(); }, update: show };
@@ -539,7 +631,7 @@ function endView(r, t) {
     h('div', { class: 'panel' }, h('h3', {}, '📋 우리 모둠 답 돌아보기'), h('ol', { class: 'rev' }, arr(T.ord).map((qi, k) => {
       const a = A[k], q = qs[qi];
       const li = h('li', { class: a ? (a.ok ? 'ok' : 'no') : 'skip' }, h('div', { class: 'rq', html: q.t }),
-        h('div', {}, a ? (a.ok ? '✅ ' : '❌ ') : '⬜ ', a ? (a.v === '' ? '(패스)' : a.v) : '(못 품)', a && a.ok ? null : h('b', { class: 'ans' }, ' → 정답 ' + q.a),
+        h('div', {}, a ? (a.ok ? '✅ ' : '❌ ') : '⬜ ', a ? (a.v === '' ? '(패스)' : a.v) : '(못 품)', a && a.h ? ' 💡' : '', a && a.ok ? null : h('b', { class: 'ans' }, ' → 정답 ' + q.a),
           c.sg && G[k] != null ? h('span', { class: 'sg' }, ` · 우리 채점 ${G[k] ? 'O' : 'X'} ${!!G[k] === !!(a && a.ok) ? '👍' : '🙈'}`) : null));
       pretty(li); return li;
     }))));

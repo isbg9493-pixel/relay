@@ -238,3 +238,6 @@ body[data-view="games"] .gm-art svg { max-height: 220px; }
 .pl-ld { font-weight: 800; }
 .pl-mem { display: flex; flex-wrap: wrap; gap: 4px; }
 .pl-mem span { background: #eef0f5; border-radius: 8px; padding: 2px 8px; font-weight: 700; font-size: .92rem; }
+.rule-sub { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: #f3fbf6; border: 2px dashed #8fcfa8; }
+.rule-sub > b { font-size: 1.05rem; }
+.rule-sub .hint { margin: 0; }

@@ -6,7 +6,7 @@ import * as DEMO from './demo.js';
 import { $, h, clear, esc, shuffle, range, store, teamColor, sfx, confetti, toast, ask, modal, mmss, unlockAudio } from './util.js';
 import { SUBJECTS, listUnits, build, gbInfo, gbReset, mySets, saveMySets, parseLines, toLines } from './bank.js';
 import { howtoOnce, howtoBtn } from './howto.js';
-import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, feverLive, cutRun, selfPts, stepWord, rungPts, livePts } from './score.js';
+import { DEFAULT_CFG, results, stats, teamsOf, finishOrder, teamFinished, feverAll, feverOn, feverLive, cutRun, selfPts, stepWord, rungPts, livePts, runSec, helpUsed } from './score.js';
 import * as MKL from './mkl.js';
 import { teamMembers, leaderKey, hostMems, keepOrd } from './order.js';
 
@@ -281,7 +281,13 @@ function lobbyScreen() {
         c.sg ? stepper('채점 판단 맞음 +', c.sOk, 0, 20, v => set('sOk', v)) : null,
         c.sg ? stepper('채점 판단 틀림 −', c.sBad, 0, 20, v => set('sBad', v)) : null,
         h('p', { class: 'hint' }, `시간 가점: 문제를 먼저 다 푼 순서로 1등 ${c.tb} · 2등 ${Math.round(c.tb * 2 / 3)} · 3등 ${Math.round(c.tb / 3)} (꼴찌 모둠 제외)`)),
-      c.mode === 'rep' && !H.room.cls ? stepper('주자 수(이름을 안 쓴 모둠)', c.repN, 2, 10, v => set('repN', v)) : null].filter(Boolean));
+      c.mode === 'rep' && !H.room.cls ? stepper('주자 수(이름을 안 쓴 모둠)', c.repN, 2, 10, v => set('repN', v)) : null,
+      // 🙋 모르는 친구 구제 (2026-12-21)
+      h('div', { class: 'rule-sub' }, h('b', {}, '🙋 모르는 친구 돕기'),
+        stepper('💡 도움 찬스(모둠당, 0 = 끔)', c.hl, 0, 10, v => set('hl', v)),
+        c.mode === 'each' ? stepper('🆘 친구 찬스(모둠당, 0 = 끔)', c.sos, 0, 10, v => set('sos', v)) : null,
+        c.mode === 'each' ? stepper('🌱 도움 모드 학생 시간 +초', c.ezS, 0, 30, v => set('ezS', v), 5) : null,
+        h('p', { class: 'hint' }, `💡 보기 50:50 · 직접 쓰기면 첫 글자+초성 — 쓰고 맞히면 그 문제 ${Math.round(c.pt / 2)}점(반).` + (c.mode === 'each' ? ' 🆘 모둠 친구 아이패드로 문제를 보내 답을 추천받아요(감점 없음). 🌱 모둠 카드에서 학생마다 켜요 — 배치고사 하위권은 저절로 켜져요.' : '')))].filter(Boolean));
   }
   function drawTeams() {
     const r = H.room, c = cfgOf(r), teams = arr(r.teams), players = r.players || {}, cls = r.cls || null, n = teams.length;
@@ -300,10 +306,11 @@ function lobbyScreen() {
         hostMems({ list, ld, showLd: c.mode === 'each',
           onMove: ks => api.set(roomPath('ord/' + i), ks),
           onLeader: k => api.update(roomPath('teams/' + i), { ld: k }),
+          onEz: c.mode === 'each' ? m => m.u && api.set(roomPath('players/' + m.u + '/ez'), m.ez ? null : 1) : null,
           onKick: async m => { if (await ask(`${m.n} 학생을 내보낼까요?`)) api.remove(roomPath('players/' + m.u)); } }));
       teamsBox.append(card);
     });
-    teamsBox.append(h('p', { class: 'hint ord-help' }, c.mode === 'each' ? '◀▶ 로 달리는 순서를 바꿔요 · ♡ 를 누르면 👑 대표 — 대표 학생도 자기 아이패드에서 순서를 정할 수 있어요.' : '◀▶ 로 달리는 순서를 바꿔요 — 모둠 대표 기기에서도 바꿀 수 있어요.'));
+    teamsBox.append(h('p', { class: 'hint ord-help' }, c.mode === 'each' ? `◀▶ 로 달리는 순서를 바꿔요 · ♡ 를 누르면 👑 대표 — 대표 학생도 자기 아이패드에서 순서를 정할 수 있어요. · 🌱 = 도움 모드(보기로 풀고 시간 +${c.ezS}초, 그 학생 화면에만)` : '◀▶ 로 달리는 순서를 바꿔요 — 모둠 대표 기기에서도 바꿀 수 있어요.'));
     const loose = Object.entries(players).filter(([, p]) => p.t == null || p.t < 0 || p.t >= n);
     if (loose.length && c.mode === 'each') teamsBox.append(h('div', { class: 'hint' }, '모둠을 고르는 중: ' + loose.map(([, p]) => p.n).join(', ')));
     S3() && S3().lobby(teams.map(t => t.n), on, subs, c.stage);
@@ -316,12 +323,12 @@ function lobbyScreen() {
   function drawPl() {
     const c = cfgOf(H.room), np = Object.keys(H.room.players || {}).length; clear(plBox);
     if (c.mode !== 'each') { plBox.append(h('span', { class: 'hint' }, '📝 배치고사는 📱 각자 아이패드 방식에서 할 수 있어요.')); return; }
-    plBox.append(h('b', {}, '📝 배치고사'),
+    plBox.append(...[h('b', {}, '📝 배치고사'),
       stepper('문항', c.plN, 3, 30, v => { api.update(roomPath('cfg'), { plN: v }); const p = JSON.parse(store('rl_cfg') || '{}'); p.plN = v; store('rl_cfg', JSON.stringify(p)); }),
       h('button', { class: 'btn gold', onclick: startPlacement }, `배치고사 → ${manualN}모둠 자동 편성 ▶`),
       H.room.plRes ? h('button', { class: 'btn small', onclick: () => placeDone(H.room, true) }, '🔀 다시 섞기') : null,
       H.room.plRes ? h('button', { class: 'btn small ghost', onclick: () => teamReveal(true) }, '👥 팀 발표 다시 보기') : null,
-      h('p', { class: 'hint' }, `들어온 학생(${np}명)이 각자 ${c.plN}문제를 풀어요(탈락 없음). 끝나면 점수 순으로 ㄹ자 배정해 실력이 고른 모둠을 만들고, 모둠 1등이 👑 대표 — 대표가 달리는 순서를 정해요.`));
+      h('p', { class: 'hint' }, `들어온 학생(${np}명)이 각자 ${c.plN}문제를 풀어요(탈락 없음). 끝나면 점수 순으로 ㄹ자 배정해 실력이 고른 모둠을 만들고, 모둠 1등이 👑 대표 — 대표가 달리는 순서를 정해요. 아래 ¼ 친구는 🌱 도움 모드가 저절로 켜져요.`)].filter(Boolean));
   }
   async function startPlacement() {
     const r = H.room, c = cfgOf(r), ps = Object.entries(r.players || {}).filter(([, p]) => p.on !== false), n = arr(r.teams).length;
@@ -350,7 +357,7 @@ function lobbyScreen() {
     teams.forEach((t, i) => {
       let mem;
       const list = teamMembers(r, i, c.mode, c.repN, '번 주자');   // 🔢 정한 순서 그대로
-      if (c.mode === 'each') mem = list.filter(m => m.u && players[m.u]).map(m => ({ u: m.u, n: players[m.u].n }));
+      if (c.mode === 'each') mem = list.filter(m => m.u && players[m.u]).map(m => Object.assign({ u: m.u, n: players[m.u].n }, players[m.u].ez ? { ez: 1 } : {}));   // 🌱 도움 모드 학생은 ez
       else { if (!(r.seats || {})[i]) return; mem = list.map(m => ({ n: m.n })); }
       if (!mem.length) return;
       keep.push(i); T.push({ ord: shuffle(range(N)), mem, pos: 0, turn: 0, ta: 0, done: 0 });
@@ -401,6 +408,9 @@ async function placeDone(r, again) {
     Object.entries(r.cls).forEach(([sid, m]) => { if (cls[sid]) return; const t = size.indexOf(Math.min(...size)); cls[sid] = Object.assign({}, m, { t, o: 50 + size[t] }); size[t]++; });
     up.cls = cls;
   }
+  // 🌱 배치고사 하위권(아래 ¼, 평균보다 낮은 학생)은 도움 모드 자동 켜기 — 선생님이 모둠 카드 🌱 로 바꿀 수 있음
+  const avg = res.order.reduce((a, x) => a + x.s, 0) / Math.max(1, res.order.length), cut = Math.ceil(res.order.length / 4);
+  res.order.forEach((x, j) => { up['players/' + x.u + '/ez'] = j >= res.order.length - cut && x.s < avg ? 1 : null; });
   up.teams = teams;
   const ord = {}; ordT.forEach((ks, t) => { if (ks.length) ord[t] = ks; }); up.ord = ord;   // 처음 순서 = 배치고사 점수 순(대표가 바꿀 수 있음)
   await api.update(roomPath(), up);
@@ -519,12 +529,12 @@ function playScreen() {
     const FV = feverAll(RV, c);
     return T.map((t, i) => {
       const s = stats(t, N), mem = arr(t.mem), runner = mem[t.turn % Math.max(1, mem.length)] || { n: '?' };
-      const left = Math.max(0, (t.ta + c.sec * 1000 - now) / 1000), wait = now < t.ta;
+      const sec = runSec(c, t), left = Math.max(0, (t.ta + sec * 1000 - now) / 1000), wait = now < t.ta;   // 🌱 도움 모드 주자면 +ezS초
       const fv = FV[i] || { streak: 0, made: 0, drop: 0 };
       // 높이(사다리) = 정답률, 거리(트랙) = 맞힌 수 ÷ 문제 수. 자가 채점이면 둘 다 푼 문제 비율. 피버를 맞으면 10% 씩 뒤로
       // 사다리 높이·트랙 거리 = 지금 점수 ÷ 만점 (맞힌 점수 − 피버 감점). 자가 채점이면 푼 문제 비율
       const sp = reveal ? selfPts(t, c) : { pts: 0 };
-      const pts = livePts(s.ok, fv.drop, N, c.pt) + sp.pts, hv = c.sg && !reveal ? s.done / Math.max(1, N) : Math.max(0, pts) / Math.max(1, N * c.pt);
+      const pts = livePts(s.okEq, fv.drop, N, c.pt) + sp.pts, hv = c.sg && !reveal ? s.done / Math.max(1, N) : Math.max(0, pts) / Math.max(1, N * c.pt);
       const L = last[i] || (last[i] = { done: 0, ok: 0, turn: t.turn, ta: t.ta, h: 0, drop: fv.drop });
       let dir = 0;
       if (fv.drop > L.drop) dir = -1;   // 다른 모둠 피버로 한 칸 쭉
@@ -540,7 +550,7 @@ function playScreen() {
         rv = !a ? '⬜ 못 품' : (a.ok ? '⭕' : '❌') + (g == null ? '' : !!g === !!a.ok ? ` 👍+${c.sOk}` : ` 🙈−${c.sBad}`);
       }
       if (fr && !L.fin) { L.fin = 1; sfx.done(); if (fr === 1) confetti(); }
-      return { t, i, s, name: (teams[i] && teams[i].n) || (i + 1) + '모둠', runner, left: reveal ? 0 : left, wait: reveal ? false : wait, h: hv, dir, fr, gd: !!t.gd, N, fv, pts, rv };
+      return { t, i, s, name: (teams[i] && teams[i].n) || (i + 1) + '모둠', runner, sec, left: reveal ? 0 : left, wait: reveal ? false : wait, h: hv, dir, fr, gd: !!t.gd, N, fv, pts, rv };
     });
   }
   function draw() {
@@ -573,7 +583,7 @@ function playScreen() {
     const prog = x => { const sv = S && S.shown ? S.shown(x.i) : null; const p0 = shownP[x.i] || 0, v = sv != null ? sv : p0 + (x.h - p0) * 0.12; shownP[x.i] = Math.max(0, Math.min(1, x.fr ? Math.max(v, x.h) : v)); return shownP[x.i]; };
     clear(strip);
     rows.forEach(x => {
-      const pct = Math.max(0, Math.min(1, x.left / c.sec));
+      const pct = Math.max(0, Math.min(1, x.left / Math.max(1, x.sec || c.sec)));
       const state = reveal ? (x.rv || '🎬 공개 준비') : x.fr ? (c.sg && !x.gd ? '🧐 채점 중' : `${x.fr}등 완주` + (c.sg ? ' · 채점 끝' : '')) : x.wait ? '🔔 바통 터치!' : `${Math.ceil(x.left)}초`;
       strip.append(h('div', { class: 'scard' + (x.fr ? ' fin' : '') + (x.wait && !x.fr ? ' pass' : ''), style: { '--c': teamColor(x.i, n) } },
         h('div', { class: 'sc-top' }, h('b', {}, x.name), h('span', { class: 'sc-prog' }, `${x.s.done}/${x.N}`), showPts ? h('span', { class: 'sc-acc' }, x.pts + '점') : null,
@@ -591,7 +601,7 @@ function playScreen() {
     api.tx(roomPath('run/T/' + i), cur => {
       if (!cur) return cur;
       if (cur.done || cur.ta !== seenTa) return;
-      if (!force && now < cur.ta + c.sec * 1000) return;
+      if (!force && now < cur.ta + runSec(c, cur) * 1000) return;
       const m = arr(cur.mem).length || 1;
       cur.turn = (cur.turn + 1) % m; cur.ta = now + HD;
       return cur;
@@ -602,14 +612,14 @@ function playScreen() {
     const c = cfgOf(r), now = api.now(), players = r.players || {};
     teamsOf(r.run).forEach((t, i) => {
       if (t.done || now < t.ta) return;
-      if (now >= t.ta + c.sec * 1000 + 300) return advance(i);
+      if (now >= t.ta + runSec(c, t) * 1000 + 300) return advance(i);
       // 각자 접속: 지금 주자 기기가 끊겼으면(3초) 다음 주자로
       if (c.mode === 'each') { const m = arr(t.mem)[t.turn]; const p = m && m.u ? players[m.u] : null; if (m && m.u && (!p || p.on === false) && now > t.ta + 3000) advance(i, true); }
     });
     // 각자 접속: 경기 중 새로 들어온 학생은 그 모둠 주자 맨 뒤에
     if (c.mode === 'each') Object.entries(players).forEach(([u, p]) => {
       const t = teamsOf(r.run)[p.t]; if (!t || t.done || arr(t.mem).some(m => m.u === u)) return;
-      api.tx(roomPath('run/T/' + p.t + '/mem'), mem => { mem = arr(mem); if (mem.some(m => m.u === u)) return; mem.push({ u, n: p.n }); return mem; }).catch(() => { });
+      api.tx(roomPath('run/T/' + p.t + '/mem'), mem => { mem = arr(mem); if (mem.some(m => m.u === u)) return; mem.push(Object.assign({ u, n: p.n }, p.ez ? { ez: 1 } : {})); return mem; }).catch(() => { });
     });
     // 모두 끝났으면 결과로
     if (!ended && teamsOf(r.run).length && teamsOf(r.run).every(t => teamFinished(t, c))) { ended = true; if (c.sg) setTimeout(startReveal, 1500); else setTimeout(() => finish(false), 1800); }
@@ -658,7 +668,7 @@ function resultScreen() {
     modal(`📋 ${teams[ti].n} 답 보기`, h('ol', { class: 'rev' }, arr(t.ord).map((qi, k) => {
       const a = A[k], q = qs[qi];
       return h('li', { class: a ? (a.ok ? 'ok' : 'no') : 'skip' }, h('div', { class: 'rq', html: q.t }),
-        h('div', {}, a ? (a.ok ? '✅ ' : '❌ ') : '⬜ ', h('span', {}, a ? (a.v === '' ? '(패스)' : a.v) : '(못 품)'), a && !a.ok ? h('b', { class: 'ans' }, ' → ' + q.a) : null,
+        h('div', {}, a ? (a.ok ? '✅ ' : '❌ ') : '⬜ ', h('span', {}, a ? (a.v === '' ? '(패스)' : a.v) : '(못 품)'), a && a.h ? ' 💡' : '', a && !a.ok ? h('b', { class: 'ans' }, ' → ' + q.a) : null,
           c.sg && G[k] != null ? h('span', { class: 'sg' }, ` · 우리 채점 ${G[k] ? 'O' : 'X'}${!!G[k] === !!(a && a.ok) ? ' 👍' : ' 🙈'}`) : null,
           a ? h('span', { class: 'who' }, ' · ' + ((arr(t.mem)[a.m] || {}).n || '')) : null));
     })));

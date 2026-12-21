@@ -15,11 +15,11 @@ export function teamMembers(r, i, mode, repN, numLabel = '번') {
     if (cls) {
       list = Object.entries(cls).filter(([, m]) => m.t === i).sort((a, b) => a[1].o - b[1].o).map(([sid, m]) => {
         const p = inTeam.find(([, x]) => x.hs === sid);
-        return { k: sid, n: m.n, on: !!(p && p[1].on !== false), u: p ? p[0] : undefined };
+        return { k: sid, n: m.n, on: !!(p && p[1].on !== false), u: p ? p[0] : undefined, ez: !!(p && p[1].ez) };
       });
       // 명단에 없는데 이 모둠에 들어온 사람(드묾)도 뒤에
-      inTeam.filter(([, p]) => !p.hs || !cls[p.hs]).forEach(([u, p]) => list.push({ k: u, n: p.n, on: p.on !== false, u }));
-    } else list = inTeam.map(([u, p]) => ({ k: u, n: p.n, on: p.on !== false, u }));
+      inTeam.filter(([, p]) => !p.hs || !cls[p.hs]).forEach(([u, p]) => list.push({ k: u, n: p.n, on: p.on !== false, u, ez: !!p.ez }));
+    } else list = inTeam.map(([u, p]) => ({ k: u, n: p.n, on: p.on !== false, u, ez: !!p.ez }));
   } else {
     if (cls) list = Object.entries(cls).filter(([, m]) => m.t === i).sort((a, b) => a[1].o - b[1].o).map(([sid, m]) => ({ k: sid, n: m.n, on: !!seat }));
     else if (arr(seat && seat.names).length) list = arr(seat.names).map(nm => ({ k: nm, n: nm, on: !!seat }));
@@ -59,12 +59,13 @@ export function orderList({ list, ld, me, canEdit, onMove, title = '🏃 달리�
 }
 
 /* 선생님 대기실 모둠 카드의 사람 줄 — ▲▼ 순서 · 👑 대표 · ✕ 내보내기 */
-export function hostMems({ list, ld, showLd, onMove, onLeader, onKick, numbered = true }) {
+export function hostMems({ list, ld, showLd, onMove, onLeader, onKick, onEz, numbered = true }) {
   if (!list.length) return h('div', { class: 'mems' }, h('span', { class: 'hint' }, '아직 없어요'));
   return h('div', { class: 'mems ordh' }, list.map((m, j) => h('span', { class: 'mem' + (m.on ? ' on' : '') + (showLd && String(m.k) === String(ld) ? ' ld' : '') },
     numbered ? h('i', { class: 'mem-no' }, j + 1) : null,
     showLd ? h('button', { class: 'mem-ld', title: '대표로 정하기', 'aria-label': m.n + ' 대표로', onclick: () => onLeader(m.k) }, String(m.k) === String(ld) ? '👑' : '♡') : null,
     h('span', { class: 'mem-n' }, m.n),
+    onEz && m.u ? h('button', { class: 'mem-ez' + (m.ez ? ' on' : ''), title: '🌱 도움 모드(보기로 풀고 시간 더) 켜기/끄기', 'aria-label': m.n + ' 도움 모드', 'aria-pressed': m.ez ? 'true' : 'false', onclick: () => onEz(m) }, '🌱') : null,
     list.length > 1 ? h('span', { class: 'mem-mv' },
       h('button', { title: '앞으로', 'aria-label': m.n + ' 앞으로', disabled: j === 0, onclick: () => { const ks = moved(list, j, -1); ks && onMove(ks); } }, '◀'),
       h('button', { title: '뒤로', 'aria-label': m.n + ' 뒤로', disabled: j === list.length - 1, onclick: () => { const ks = moved(list, j, 1); ks && onMove(ks); } }, '▶')) : null,

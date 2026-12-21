@@ -269,3 +269,24 @@
 /* 📝 배치고사 (2026-12-21) */
 .pl-head { --c: #e0b400; }
 .pl-prog { font-family: var(--display); font-size: 1.3rem; }
+
+/* 🙋 모르는 친구 돕기 (2026-12-21) — 💡 도움 찬스 · 🆘 친구 찬스 · 🌱 도움 모드 */
+.aids { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+.aids[hidden] { display: none; }
+.btn.aid { display: grid; gap: 2px; justify-items: center; min-height: 56px; padding: 8px 16px; background: #fffaf0; border-color: #c99a00; }
+.btn.aid small { font-size: .78rem; font-weight: 700; color: #6b5a26; }
+.btn.aid:disabled { opacity: .45; }
+.cho.help { background: #fff3c4; border: 2px dashed #c99a00; border-radius: 12px; padding: 6px 12px; font-size: 1.25rem; font-weight: 900; color: #5c4600; }
+.sos-box { margin-top: 10px; padding: 10px 14px; border-radius: 14px; background: #eaf4ff; border: 2px solid #3d7bd9; font-weight: 800; display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.sos-box[hidden] { display: none; }
+.sos-box b { font-size: 1.3rem; }
+.sos-wait { animation: sosBlink 1.2s infinite; }
+@keyframes sosBlink { 50% { opacity: .45; } }
+.choice.rec { outline: 4px solid #3d7bd9; outline-offset: 2px; }
+.choice.rec::after { content: ' 💬'; }
+.sos-mates { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+.sos-help { margin: 10px auto; max-width: 720px; padding: 14px; border-radius: 18px; background: #eaf4ff; border: 3px solid #3d7bd9; display: grid; gap: 10px; box-shadow: 0 6px 0 rgba(38, 35, 58, .15); }
+.sos-help[hidden] { display: none; }
+.sos-title { font-family: var(--display); font-size: 1.6rem; text-align: center; }
+.sos-sent { text-align: center; font-weight: 800; }
+.ez-note { margin: 8px auto; max-width: 560px; text-align: center; font-weight: 800; background: #e3f8ec; border: 2px solid #1f9d55; border-radius: 14px; padding: 8px 12px; color: #155c34; }

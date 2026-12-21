@@ -5,13 +5,13 @@
 //  🔥 피버타임 = (cfg.fv 켰고 자가 채점이 아닐 때) 한 모둠이 연속 정답 5·10·15…개를 찍을 때마다 다른 모둠 모두 사다리 한 칸(10%) ↓,
 //               반 칸 = 만점(문제 수 × 정답 점수)의 5% 를 깎는다(rungPts) → TV 사다리·트랙이 곧 점수와 같다.
 //               새로 저장하는 값 없이 답 기록(a)에서 그때그때 계산한다.
-export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, stage: 'ladder', fv: true, fvN: 5, plN: 9 };
+export const DEFAULT_CFG = { mode: 'each', sec: 30, ans: 'choice', sg: false, hint: true, pic: true, pt: 10, tb: 30, sOk: 3, sBad: 3, repN: 4, stage: 'ladder', fv: true, fvN: 5, plN: 9, hl: 3, sos: 2, ezS: 5 };
 export const RUNG = 0.1;
 export const FEVER = 0.05;   // 🔥 피버 한 번 = 반 칸(만점의 5%) — 2026-12-19 한 칸은 너무 세서 반 칸으로
 // 피버 한 번에 깎이는 점수 = 만점의 5% (반올림, 적어도 1) — TV 에서는 사다리 반 칸
 export const rungPts = (N, pt) => Math.max(1, Math.round((N || 0) * (pt || 0) * FEVER));
 // 경기 중 TV 점수(사다리·트랙 높이와 같은 값): 맞힌 점수 − 피버로 깎인 점수 (시간 가점·자가 채점은 끝에 더함)
-export const livePts = (ok, drop, N, pt) => Math.max(0, ok * pt - drop * rungPts(N, pt));   // 사다리 한 칸 = 높이의 10% (🏃 트랙 무대에서는 한 걸음 = 거리의 10%)
+export const livePts = (ok, drop, N, pt) => Math.max(0, Math.round(ok * pt) - drop * rungPts(N, pt));   // 사다리 한 칸 = 높이의 10% (🏃 트랙 무대에서는 한 걸음 = 거리의 10%)
 // 무대 이름에 맞춘 '한 칸' 낱말
 export const stepWord = cfg => (cfg && cfg.stage === 'track' ? '반 걸음 뒤로 ⬅' : '사다리 반 칸 ⬇');
 
@@ -20,9 +20,33 @@ export const teamsOf = run => arr(run && run.T);
 export const ansOf = t => (t && t.a) || {};
 
 export function stats(t, N) {
-  const A = ansOf(t); let done = 0, ok = 0;
-  for (const k in A) { done++; if (A[k] && A[k].ok) ok++; }
-  return { done, ok, acc: done ? ok / done : 0, N, fin: !!(t && t.done) };
+  const A = ansOf(t); let done = 0, ok = 0, hk = 0;
+  for (const k in A) { done++; if (A[k] && A[k].ok) { ok++; if (A[k].h) hk++; } }
+  // okEq = 점수로 친 정답 수 — 💡 도움 찬스를 쓰고 맞힌 문제는 반 개
+  return { done, ok, hk, okEq: ok - hk / 2, acc: done ? ok / done : 0, N, fin: !!(t && t.done) };
+}
+
+/* 🙋 구제 장치 (2026-12-21, 광호 선생님: "문제 잘 모르는 애들 구제")
+   💡 도움 찬스 hl: 모둠당 횟수(0 = 끔). 보기면 2개만 남기고(50:50), 직접 쓰기면 첫 글자 + 초성. 쓰고 맞히면 그 문제는 점수 반.
+      run/T/{t}/hu = { q{문제번호}: 1 } (한 번 쓴 문제는 패스로 돌아와도 도움 그대로), 답 기록 a[pos].h = 1
+   🆘 친구 찬스 sos: 모둠당 횟수(0 = 끔, 각자 아이패드만). run/T/{t}/sos = { to(uid), n, qi, turn, at, v? } · sn = 쓴 횟수. 감점 없음
+   🌱 나만의 난이도: players/{uid}.ez → run.mem[].ez — 직접 쓰기 경기여도 보기로, 시간 +ezS 초(배치고사 하위권은 저절로, 선생님이 켜고 끔) */
+export const runnerOf = T => { const mem = arr(T && T.mem); return mem[(T ? T.turn : 0) % Math.max(1, mem.length)] || {}; };
+export const runSec = (cfg, T) => (cfg.sec || 30) + (runnerOf(T).ez ? (cfg.ezS || 0) : 0);
+export const helpUsed = T => Object.keys((T && T.hu) || {}).length;
+export const helpLeft = (cfg, T) => Math.max(0, (cfg.hl || 0) - helpUsed(T));
+export const sosLeft = (cfg, T) => cfg.mode === 'each' ? Math.max(0, (cfg.sos || 0) - ((T && T.sn) || 0)) : 0;
+/* 50:50 — 정답 + 틀린 보기 하나(문제 번호로 정해서 다시 그려도 같음) */
+export function halfOpts(q, qi) {
+  const o = (q && q.o) || []; if (o.length <= 2) return o;
+  const wrong = o.filter(x => x !== q.a); const keep = wrong[(qi * 7 + 3) % wrong.length];
+  return o.filter(x => x === q.a || x === keep);
+}
+/* 직접 쓰기 도움말: 첫 글자 + 나머지 초성(글), 수는 자릿수와 첫 숫자 */
+export function helpText(q, chosung) {
+  const a = String((q && q.a) || '');
+  if (/^[\d\s./-]+$/.test(a)) return `${a.replace(/\D/g, '').length}자리 수 · 첫 숫자 ${a.trim()[0]}`;
+  return a[0] + (chosung ? chosung(a.slice(1)) : '…');
 }
 
 // 🔥 피버가 켜져 있나 — 점수에는 늘 들어간다(자가 채점 모드도: 마지막 '채점 공개 쇼'에서 터짐)
@@ -79,7 +103,7 @@ export function results(room) {
   const fo = finishOrder(run), names = arr(room.teams), FV = feverAll(run, cfg);
   const rows = T.map((t, i) => {
     const s = stats(t, N), fr = fo.indexOf(i) + 1;
-    const base = s.ok * cfg.pt, bonus = fr ? timeBonus(fr, T.length, cfg.tb) : 0;
+    const base = Math.round(s.okEq * cfg.pt), bonus = fr ? timeBonus(fr, T.length, cfg.tb) : 0;
     let m = 0, w = 0;
     if (cfg.sg) { const G = t.g || {}, A = ansOf(t); for (const k in A) { if (G[k] == null) continue; if (!!G[k] === !!A[k].ok) m++; else w++; } }
     const self = cfg.sg ? m * cfg.sOk - w * cfg.sBad : 0;

@@ -2,7 +2,7 @@
 // 가상 학생이 모둠에 들어오고, 자기 차례가 되면 1.5~4초마다 문제를 푼다(모둠마다 정답률이 조금씩 다름).
 // 자가 채점 모드면 다 푼 뒤 스스로 O·X 도 매긴다. 학생 화면과 같은 transaction 규칙으로 쓴다.
 import { check } from './check.js';
-import { passMove } from './score.js';
+import { passMove, runSec, helpLeft } from './score.js';
 
 const NAMES = ['가온', '나래', '다온', '라온', '마루', '바다', '사랑', '아라', '자람', '하늘', '보라', '소라', '이슬', '한별', '누리', '들찬', '해솔', '시우', '도담', '예솔'];
 const ACC = [0.86, 0.62, 0.74, 0.55, 0.8, 0.68, 0.9, 0.6];
@@ -37,24 +37,34 @@ export function botTick(api, code, room) {
     }
     const mem = arr(T.mem), runner = mem[T.turn % Math.max(1, mem.length)] || {};
     const isBot = cfg.mode === 'rep' ? String(((room.seats || {})[i] || {}).uid || '').startsWith('bot') : String(runner.u || '').startsWith('bot');
-    if (!isBot || now < T.ta || now > T.ta + cfg.sec * 1000) return;
+    // 🆘 봇에게 친구 찬스가 오면 2초 뒤 추천(70% 정답)
+    const S = T.sos;
+    if (S && S.v == null && String(S.to || '').startsWith('bot') && S.turn === T.turn && !next['s' + i + S.at]) {
+      next['s' + i + S.at] = 1; const q0 = qs[S.qi];
+      setTimeout(() => api.set(`rooms/${code}/run/T/${i}/sos/v`, q0 && Math.random() < 0.7 ? String(q0.a) : '?').catch(() => { }), 2000);
+    }
+    if (!isBot || now < T.ta || now > T.ta + runSec(cfg, T) * 1000) return;
     const key = i + ':' + T.ta + ':' + T.pos;
     if (!next[key]) { next[key] = now + 1500 + Math.random() * 2500; return; }
     if (now < next[key]) return;
     next[key] = Infinity;
     const q = qs[arr(T.ord)[T.pos]]; if (!q) return;
-    const good = Math.random() < ACC[i % ACC.length];
+    const useH = helpLeft(cfg, T) > 0 && !(T.hu || {})['q' + arr(T.ord)[T.pos]] && Math.random() < 0.25;   // 봇도 가끔 💡 (쓰면 더 잘 맞힘)
+    const good = Math.random() < ACC[i % ACC.length] + (useH ? 0.3 : 0);
     if (!good && Math.random() < 0.4 && N - T.pos > 1) {   // ⏭ 봇도 모르는 문제는 가끔 패스(문제 줄 맨 뒤로)
       const myP = T.pos;
-      api.tx(`rooms/${code}/run/T/${i}`, cur => { const tn = api.now(); if (!cur || tn < cur.ta || tn > cur.ta + cfg.sec * 1000) return; return passMove(cur, myP); }).catch(() => { });
+      api.tx(`rooms/${code}/run/T/${i}`, cur => { const tn = api.now(); if (!cur || tn < cur.ta || tn > cur.ta + runSec(cfg, cur) * 1000) return; return passMove(cur, myP); }).catch(() => { });
       return;
     }
     const wrong = (q.o || []).find(o => o !== q.a) || '모르겠어';
     const v = good ? q.a : wrong, ok = check(q, v), myPos = T.pos;
     api.tx(`rooms/${code}/run/T/${i}`, cur => {
       if (!cur || cur.done || cur.pos !== myPos) return;
-      const tn = api.now(); if (tn < cur.ta || tn > cur.ta + cfg.sec * 1000) return;
+      const tn = api.now(); if (tn < cur.ta || tn > cur.ta + runSec(cfg, cur) * 1000) return;
       cur.a = cur.a || {}; cur.a[myPos] = { v: String(v).slice(0, 40), ok, m: cur.turn, t: tn };
+      const qk = 'q' + arr(cur.ord)[myPos];
+      if (useH && !(cur.hu || {})[qk] && helpLeft(cfg, cur) > 0) { cur.hu = cur.hu || {}; cur.hu[qk] = 1; }
+      if ((cur.hu || {})[qk]) cur.a[myPos].h = 1;
       cur.pos = myPos + 1; if (cur.pos >= N) cur.done = tn;
       return cur;
     }).catch(() => { });
