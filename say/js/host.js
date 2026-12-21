@@ -300,15 +300,11 @@ function playScreen() {
           h('div', { class: 'dc-top' }, h('b', {}, tName(r, i)), h('span', { class: 'sy-cnt' }, ws.length, h('small', {}, '개'))),
           t.out ? h('div', { class: 'dc-state' }, `⏰ ${cur.n} 시간 끝! 우리 모둠 끝`) : h('div', { class: 'dc-state' }, wait ? `🔔 다음: ${cur.n}` : `🗣️ ${cur.n} 차례`),
           t.out ? null : h('div', { class: 'dc-time' }, h('div', { class: 'dc-bar', style: { width: pct * 100 + '%' } }), h('span', {}, wait ? '' : Math.ceil(l) + '초')),
-          h('div', { class: 'sy-words' }, ws.slice().reverse().map((w, rk) => { const idx = ws.length - 1 - rk; return wordChip(w, idx, t, 'run/T/' + i); })),
+          // 🤫 낱말은 경기 중 TV 에 안 보임(다른 모둠 힌트가 돼서, 2026-12-21) — 개수만 칸으로, 공개 화면에서 한꺼번에
+          h('div', { class: 'sy-hide' }, ws.length ? ws.map(() => h('i', {}, '🤫')) : h('span', { class: 'hint' }, '낱말은 끝나고 한꺼번에 공개!')),
           !t.out ? h('button', { class: 'sc-skip', title: '다음 사람으로', onclick: () => skip(i) }, '⏭') : null));
       }
     });
-  }
-  // 이어대기 낱말 칩: 누르면 ⭕/❌ 판정을 바꿈(❓ → ❌ → ⭕ → ❌ …)
-  function wordChip(w, idx, t, path) {
-    const st = wordState(t, idx);
-    return h('button', { class: 'sy-w ' + st, title: '눌러서 ⭕/❌', onclick: () => api.set(RP(path + '/x/' + idx), st === 'no' ? 1 : 0) }, w.v, h('i', {}, st === 'ok' ? '' : st === 'q' ? '❓' : '❌'));
   }
   function skip(i) {
     const now = api.now(), seen = teamsOf(H.room.run)[i]; if (!seen) return;
@@ -401,7 +397,7 @@ function showScreen() {
     const tp = Hs0.tp || {}, rows = roundScores(cur(), c);
     const rankWord = x => (x.alive ? '🏁 끝까지 버팀!' : x.rank === 1 ? '🥇 가장 오래 버팀' : x.rank ? `${x.rank}번째로 오래 버팀` : '');
     stage.append(h('div', { class: 'sy-q small' }, `${tp.ico || '🗣️'} ${tp.name || ''}`, h('span', {}, ' — 낱말을 누르면 ⭕/❌ 이 바뀌어요')),
-      h('div', { class: 'sy-cols' }, arr(cur().T).map((t, i) => {
+      h('div', { class: 'sy-cols reveal' }, arr(cur().T).map((t, i) => {
         const ws = arr(t.ws), x = rows[i] || {};
         return h('div', { class: 'sy-col', style: { '--c': teamColor(i, n) } },
           h('div', { class: 'sy-colh' }, h('b', {}, tName(H.room, i)), h('span', { class: 'sy-cnt' }, x.n || 0, h('small', {}, '개'))),

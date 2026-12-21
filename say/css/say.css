@@ -137,3 +137,14 @@ p.hint.c { text-align: center; }
 .sa-res { display: grid; justify-items: center; gap: 4px; min-width: 90px; }
 .sa-v { font-size: clamp(2rem, 3vw, 3rem); line-height: 1; }
 .sa-ans { display: grid; gap: 10px; justify-items: center; }
+
+/* 🤫 주제 이어대기: 경기 중 TV 카드엔 낱말 대신 개수만 (2026-12-21) → 공개 화면에서 한꺼번에 톡톡 */
+.sy-hide { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; align-content: flex-start; }
+.sy-hide i { font-style: normal; width: clamp(30px, 2.6vw, 42px); height: clamp(30px, 2.6vw, 42px); display: grid; place-items: center; border-radius: 10px; background: #f3efe6; border: 2px solid #d9d2c1; font-size: clamp(.9rem, 1.3vw, 1.3rem); }
+.sy-hide .hint { align-self: center; }
+@keyframes syPop { from { transform: scale(.4); opacity: 0; } }
+.sy-cols.reveal .sy-w { animation: syPop .35s both; }
+.sy-cols.reveal .sy-col:nth-child(2) .sy-w { animation-delay: .1s; }
+.sy-cols.reveal .sy-col:nth-child(3) .sy-w { animation-delay: .2s; }
+.sy-cols.reveal .sy-col:nth-child(4) .sy-w { animation-delay: .3s; }
+.sy-cols.reveal .sy-w { font-size: clamp(1rem, 1.7vw, 1.7rem); padding: .25em .7em; }
