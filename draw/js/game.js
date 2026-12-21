@@ -7,6 +7,7 @@ export const DEFAULT_CFG = {
   gsec: 40,          // 맞히는 사람 시간(초)
   topics: ['mix'],   // 주제 키들 또는 'mix'(모든 주제 랜덤)
   custom: '',        // 직접 쓴 제시어(한 줄에 하나) — 있으면 이것만 지정 출제
+  same: false,       // true = 모든 모둠 같은 제시어(같은 낱말을 모둠마다 어떻게 그렸나 비교) | false = 모둠마다 다른 제시어 (2026-12-21)
   rounds: 3,         // 몇 판
   tries: 3,          // 맞히기 기회
   pt: 10,            // 맞히면

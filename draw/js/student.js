@@ -239,7 +239,8 @@ function drawView(r, t) {
           h('button', { class: 'btn small', onclick: undo }, '↶ 되돌리기')));
     };
     pick();
-    const doneBtn = h('button', { class: 'btn pri big wide dr-done', onclick: pass }, k === L - 2 ? '✅ 다 그렸어요 ▶ 맞히는 친구에게' : '✅ 다 그렸어요 ▶ 다음 친구에게');
+    // ⏱ 미리 넘기기 없음(2026-12-21): 정한 초를 다 채워야 다음 친구에게 — [다 그렸어요] 대신 남은 시간 안내만
+    const doneBtn = h('div', { class: 'dr-done dr-wait' }, k === L - 2 ? '⏱ 시간이 끝나면 맞히는 친구에게 넘어가요' : '⏱ 시간이 끝나면 다음 친구에게 넘어가요');
     const passOv = h('div', { class: 'pass-ov' });
     el.append(teamHead(r, t, h('div', { class: 'prog' }, `${k + 1} / ${L - 1}번째 그림`)), h('div', { class: 'who' }, `🖍️ ${me.n} 차례`), timeEl, banner, B.el, tools, doneBtn, passOv);
     function send(s) {
@@ -248,11 +249,6 @@ function drawView(r, t) {
       api.set(SP(rn, t) + '/' + key, Object.assign({ m: k, at: api.now() }, s)).catch(() => toast('그림을 못 보냈어요 — 시간이 끝났을 수 있어요'));
     }
     function undo() { const key = ME.keys.pop(); if (!key) return toast('되돌릴 선이 없어요'); api.remove(SP(rn, t) + '/' + key).catch(() => { }); }
-    async function pass() {
-      if (!(await ask('다음 친구에게 넘길까요?', '넘기기', '더 그릴래요'))) return;
-      const ta = T.ta;
-      await api.tx(P('run/T/' + t), cur => { if (!cur || cur.done || cur.turn !== k || cur.ta !== ta || isGuessTurn(cur)) return; cur.turn = k + 1; cur.ta = api.now() + HD; return cur; }).catch(() => { });
-    }
     view.tick = () => {
       T = teamsOf((ME.room || {}).run)[t] || T;
       const now = api.now(), left = (T.ta + c.sec * 1000 - now) / 1000;
@@ -261,6 +257,7 @@ function drawView(r, t) {
       timeEl.firstChild.style.width = Math.max(0, Math.min(100, left / c.sec * 100)) + '%';
       timeEl.lastChild.textContent = now < T.ta ? c.sec + '초' : Math.max(0, Math.ceil(left)) + '초';
       timeEl.classList.toggle('hurry', left < 6 && now >= T.ta);
+      doneBtn.textContent = now < T.ta ? '' : left > 0 ? `⏱ ${Math.ceil(left)}초 더 그려요 — 시간을 다 채우면 ${k === L - 2 ? '맞히는 친구' : '다음 친구'}에게 넘어가요` : '🔔 넘기는 중!';
     };
     view.tick();
   };

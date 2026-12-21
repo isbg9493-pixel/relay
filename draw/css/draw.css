@@ -140,3 +140,9 @@ body.host.dr { background: linear-gradient(#ffe7f2, #fff6e0 45%, #e9f5ff); }
   .dr-run > .dr-done { align-self: end; min-height: 76px; }
   .dr-run.guess > .text-row .inp { font-size: 1.6rem; }
 }
+
+/* ⏱ 미리 넘기기 없음 — [다 그렸어요] 자리에 남은 시간 안내 (2026-12-21) */
+.dr-wait { display: grid; place-items: center; text-align: center; min-height: 56px; padding: 10px 14px; border: 3px dashed #c9c3b3; border-radius: 16px; background: #fffdf6; color: #4d4a5e; font-weight: 800; font-size: 1rem; }
+/* 👀 몰래 보기: 제시어는 한 번 더 눌러야 */
+.pk-w { font: inherit; font-weight: 800; border: 2px solid var(--ink); border-radius: 999px; background: #fff; padding: 4px 12px; cursor: pointer; min-height: 36px; }
+.pk-w.on { background: #fff3c4; }

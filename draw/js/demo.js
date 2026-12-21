@@ -41,10 +41,8 @@ export function botTick(api, code, room) {
     if (now < nextAt[key]) return;
     if (!isGuessTurn(T)) {
       const drawn = Math.floor((now - T.ta) / 1000);
-      if (drawn > Math.min(c.sec - 2, 6 + Math.random() * 8)) {   // 충분히 그렸으면 넘기기
-        nextAt[key] = now + 99999;
-        return api.tx(`draw/${code}/run/T/${i}`, cur => { if (!cur || cur.done || cur.turn !== T.turn) return; cur.turn += 1; cur.ta = api.now() + HD; return cur; });
-      }
+      // (미리 넘기기 없음 — 시간이 끝나면 진행 기기가 넘김, 2026-12-21)
+      if (drawn > c.sec) { nextAt[key] = now + 99999; return; }
       nextAt[key] = now + 700 + Math.random() * 900;
       const k = String(now).padStart(14, '0') + '_bot' + Math.floor(Math.random() * 1e6);
       return api.set(`drawS/${code}/${room.rn}/${i}/${k}`, Object.assign({ m: T.turn, at: now }, scribble()));

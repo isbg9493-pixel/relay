@@ -152,8 +152,9 @@ function lobbyScreen() {
     const c = cfgOf(H.room); clear(rulesBox);
     rulesBox.append(...[
       seg('방식', c.mode, [['each', '📱 각자 아이패드', '내 차례인 사람만 그림, 나머지는 기다림'], ['rep', '🙌 모둠 아이패드 1대', '차례마다 다음 친구에게 넘겨요']], v => set('mode', v)),
+      seg('제시어', c.same ? 'same' : 'diff', [['diff', '🔀 모둠마다 다른 제시어', '모둠끼리 서로 다른 낱말'], ['same', '🟰 모든 모둠 같은 제시어', '같은 낱말을 모둠마다 어떻게 그렸나 비교']], v => set('same', v === 'same')),
       stepper('몇 판', c.rounds, 1, 10, v => set('rounds', v)),
-      stepper('그리는 시간(초, 한 명)', c.sec, 10, 120, v => set('sec', v), 5),
+      stepper('그리는 시간(초, 한 명 — 시간을 다 채워야 넘어가요)', c.sec, 10, 120, v => set('sec', v), 5),
       stepper('맞히는 시간(초)', c.gsec, 15, 120, v => set('gsec', v), 5),
       stepper('맞히기 기회', c.tries, 1, 5, v => set('tries', v)),
       h('div', { class: 'score-rule' },
@@ -212,17 +213,17 @@ function lobbyScreen() {
     await api.update(RP(), up);
   }
 }
-// 새 판 만들기: 모둠마다 다른 제시어(지난 판에 나온 것은 피함), 그리는 순서는 판마다 한 칸씩 돌려서 다른 친구가 제시어를 봄
+// 새 판 만들기: 모둠마다 다른 제시어 / 🟰 같은 제시어 모드면 한 낱말을 모든 모둠에(지난 판에 나온 것은 피함), 그리는 순서는 판마다 한 칸씩 돌려서 다른 친구가 제시어를 봄
 function roundUp(rn, mem0, c, usedIn) {
   const pool = shuffle(poolOf(arr(c.topics), c.custom));
   let used = arr(usedIn), fresh = pool.filter(o => !used.includes(o.w));
-  if (fresh.length < mem0.length) { used = []; fresh = pool; }
+  if (fresh.length < (c.same ? 1 : mem0.length)) { used = []; fresh = pool; }
   const at = H.api.now() + 4000;
   const T = mem0.map((mem, i) => {
-    const m = arr(mem), sh = (rn - 1) % m.length, o = fresh[i % fresh.length] || { w: '사과', x: [], k: null };
+    const m = arr(mem), sh = (rn - 1) % m.length, o = fresh[c.same ? 0 : i % fresh.length] || { w: '사과', x: [], k: null };
     return { mem: m.slice(sh).concat(m.slice(0, sh)), turn: 0, ta: at, w: o.w, wx: o.x && o.x.length ? o.x : null, wk: o.k || null, tp: o.tp || '', done: 0 };
   });
-  return { status: 'play', rn, run: { at, T }, used: used.concat(T.map(t => t.w)).slice(-300) };
+  return { status: 'play', rn, run: { at, T }, used: used.concat([...new Set(T.map(t => t.w))]).slice(-300) };
 }
 
 /* ================= ② 판 진행 ================= */
@@ -291,13 +292,14 @@ function playScreen() {
     const now = api.now(), T = teamsOf(r.run).map(t => (t.done ? t : Object.assign({}, t, { g: Object.assign({}, t.g || {}, { ok: false, to: 1, at: now }), done: now })));
     await api.update(RP(), { status: 'show', ['hist/r' + r.rn]: { T, at: now, forced: !!forced } });
   }
-  // 👀 몰래 보기: 선생님 기기에서만 — 모둠마다 지금 그림과 제시어. 닫으면 그림 듣기를 끈다
+  // 👀 몰래 보기: 선생님 기기에서만 — 모둠마다 지금 그림(바로 보임) + 제시어(🤫 한 번 더 눌러야 보임, 2026-12-21). 닫으면 그림 듣기를 끈다
   function peek() {
     const r = H.room, T = teamsOf(r.run), n = arr(r.teams).length;
     const boards = T.map(() => makeBoard());
+    const wordBtn = w => { const b = h('button', { class: 'pk-w', 'aria-label': '제시어 보기', onclick: () => { const on = b.classList.toggle('on'); b.textContent = on ? '🤫 ' + w : '🤫 제시어 보기'; } }, '🤫 제시어 보기'); return b; };
     const body = h('div', { class: 'peek' }, h('p', { class: 'hint' }, '⚠️ 교실 TV에 비치면 맞히는 친구가 볼 수 있어요!'),
       h('div', { class: 'peek-grid' }, T.map((t, i) => h('div', { class: 'pk', style: { '--c': teamColor(i, n) } },
-        h('div', { class: 'pk-h' }, h('b', {}, (arr(r.teams)[i] || {}).n), h('span', {}, '제시어: ', h('strong', {}, t.w))), boards[i].el))));
+        h('div', { class: 'pk-h' }, h('b', {}, (arr(r.teams)[i] || {}).n), wordBtn(t.w)), boards[i].el))));
     const off = api.on(SP(r.rn), all => { T.forEach((t, i) => boards[i].set(strokesOf((all || {})[i]))); });
     const close = modal('👀 몰래 보기', body, [{ label: '닫기', fn: () => { off && off(); boards.forEach(b => b.destroy()); } }]);
     return close;
