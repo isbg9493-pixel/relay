@@ -232,7 +232,7 @@ function playScreen() {
   const api = H.api, c0 = cfgOf(H.room);
   const head = header('🎨 이어그리기', `${H.room.rn} / ${c0.rounds}판`, H.code);
   head.querySelector('.hd-right').prepend(
-    h('button', { class: 'btn small', onclick: peek }, '👀 몰래 보기'),
+    h('button', { class: 'btn small', onclick: peekWin }, '👀 몰래 보기 (새 창)'),
     h('button', { class: 'btn small', onclick: async () => { if (await ask('이번 판을 지금 끝내고 그림을 공개할까요? (아직 못 맞힌 모둠은 틀린 것으로)')) finish(true); } }, '🏁 이번 판 끝내기'),
     h('button', { class: 'btn small ghost', onclick: async () => { if (await ask('대기실로 돌아갈까요? (이번 게임 기록은 지워져요)')) api.update(RP(), { status: 'lobby', run: null, hist: null, rn: null }); } }, '↺ 대기실'));
   const grid = h('div', { class: 'dr-grid' }), cd = h('div', { class: 'countdown' });
@@ -293,6 +293,13 @@ function playScreen() {
     await api.update(RP(), { status: 'show', ['hist/r' + r.rn]: { T, at: now, forced: !!forced } });
   }
   // 👀 몰래 보기: 선생님 기기에서만 — 모둠마다 지금 그림(바로 보임) + 제시어(🤫 한 번 더 눌러야 보임, 2026-12-21). 닫으면 그림 듣기를 끈다
+  // 👀 몰래 보기 = 새 창(draw/peek.html)에서 크게 — 선생님 화면에만 (2026-12-21). 창이 막히면 예전처럼 이 화면 위 창
+  function peekWin() {
+    const u = 'peek.html?r=' + H.code + (isDemo() ? '&demo=1&peek=1' : '');
+    const w = window.open(u, 'dr-peek-' + H.code, 'popup=yes,width=1280,height=860');
+    if (!w) { toast('새 창이 막혀 있어서 이 화면에서 열어요 — 브라우저에서 팝업을 허용하면 새 창으로 떠요', 3000); return peek(); }
+    try { w.focus(); } catch (e) { }
+  }
   function peek() {
     const r = H.room, T = teamsOf(r.run), n = arr(r.teams).length;
     const boards = T.map(() => makeBoard());

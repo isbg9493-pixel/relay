@@ -160,3 +160,20 @@ body.host.dr { background: linear-gradient(#ffe7f2, #fff6e0 45%, #e9f5ff); }
 .sh-gc.no { opacity: .55; text-decoration: line-through; }
 .dr-run.guess .text-row { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .dr-run.guess .text-row .inp { width: 100%; min-width: 0; }
+
+/* 👀 몰래 보기 새 창 (draw/peek.html, 2026-12-21) */
+body.peekwin { margin: 0; min-height: 100vh; background: #f3efe6; }
+.pw-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; background: var(--ink); color: #fff; }
+.pw-head b { font-family: var(--display); font-weight: 400; font-size: 1.5rem; }
+.pw-sub { font-weight: 800; opacity: .85; }
+.pw-warn { background: #fff3c4; color: var(--ink); border-radius: 999px; padding: 3px 12px; font-weight: 800; font-size: .9rem; }
+.pw-st { margin-left: auto; font-weight: 800; }
+.pw-msg { margin: 20vh auto; max-width: 520px; text-align: center; font-weight: 800; font-size: 1.2rem; color: #4d4a5e; }
+.pw-grid { display: grid; grid-template-columns: repeat(var(--cols, 2), var(--bw, 400px)); gap: 12px; justify-content: center; padding: 12px; }
+.pw-pan { background: #fff; border: 3px solid var(--ink); border-top: 12px solid var(--c); border-radius: 16px; padding: 8px; display: grid; gap: 6px; }
+.pw-pan .board { width: 100%; }
+.pw-ph { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pw-ph b { font-family: var(--display); font-weight: 400; font-size: 1.4rem; }
+.pw-state { font-weight: 800; color: #4d4a5e; font-size: .95rem; }
+.pw-bar { height: 8px; border-radius: 99px; background: #efe8d8; overflow: hidden; }
+.pw-bar span { display: block; height: 100%; background: var(--c); transition: width .25s linear; }

@@ -2,6 +2,8 @@
 // 🎮 혼자 하기(solo.html — 진행 화면과 내 화면이 한 페이지의 두 칸)면 맨 위 창의 저장소를 같이 쓴다
 const SOLO = /[?&]solo=1/.test(location.search);
 let TOP = window; if (SOLO) { try { if (window.top.location.href) TOP = window.top; } catch (e) { } }
+// 👀 몰래 보기 새 창(draw/peek.html?demo=1&peek=1)은 연 창의 저장소를 같이 본다
+if (/[?&]peek=1/.test(location.search) && window.opener) { try { const o = window.opener; TOP = o.top.__FAKEDB ? o.top : o; } catch (e) { } }
 const DB = TOP.__FAKEDB || (TOP.__FAKEDB = { root: {}, ls: [], seq: 0 });
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const parts = p => String(p || '').split('/').filter(Boolean);
